@@ -19,7 +19,7 @@ Mac), this builds one game's title from a clone:
 
 ```bash
 git clone https://github.com/bl3ff0/Ounce2NX-Splatoon-Raiders
-cd Ounce2NX
+cd Ounce2NX-Splatoon-Raiders
 scripts/docker-build.sh games/splatoon-raiders
 ```
 
