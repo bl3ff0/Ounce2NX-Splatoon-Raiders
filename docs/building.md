@@ -18,7 +18,7 @@ Without devkitPro, and on any computer that runs Docker (Docker Desktop on a
 Mac), this builds one game's title from a clone:
 
 ```bash
-git clone https://github.com/bl3ff0/Ounce2NX
+git clone https://github.com/bl3ff0/Ounce2NX-Splatoon-Raiders
 cd Ounce2NX
 scripts/docker-build.sh games/splatoon-raiders
 ```

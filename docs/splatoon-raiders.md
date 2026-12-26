@@ -53,7 +53,7 @@ the enemies are so large.
 | ![The camp](images/splatoon-raiders/camp.jpg) | ![A swamp island](images/splatoon-raiders/swamp.jpg) |
 | ![Ink on the ground and on a wall](images/splatoon-raiders/ink.jpg) | ![Buried ruins, a fight over lava](images/splatoon-raiders/ruins.jpg) |
 
-[One minute of video](https://github.com/bl3ff0/Ounce2NX/releases/download/v0.1.7.1-splatoon.3/splatoon-raiders-gameplay.mp4):
+[One minute of video](https://github.com/bl3ff0/Ounce2NX-Splatoon-Raiders/releases/download/v0.1.7.1-splatoon.3/splatoon-raiders-gameplay.mp4):
 four pieces recorded by the console itself (1280x720, 30 frames per second),
 joined, without sound.
 

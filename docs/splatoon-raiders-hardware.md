@@ -111,5 +111,5 @@ the camp was drawn at 522 lines, and at 540 to 558 without it.
 Not tested in this version. The scene's size follows what the GPU manages, so
 a slower GPU should first cost resolution and then frames; a slower CPU costs
 frames on the large islands. Reports from other consoles are welcome in the
-[issues](https://github.com/bl3ff0/Ounce2NX/issues): write the model, the clocks,
+[issues](https://github.com/bl3ff0/Ounce2NX-Splatoon-Raiders/issues): write the model, the clocks,
 the island and the frame rate.

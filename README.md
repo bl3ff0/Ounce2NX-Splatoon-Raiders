@@ -3,15 +3,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bl3ff0/Ounce2NX/releases/latest"><img src="https://img.shields.io/github/v/release/bl3ff0/Ounce2NX?label=release&color=8b3dff" alt="Latest release"></a>
-  <a href="https://github.com/bl3ff0/Ounce2NX/releases"><img src="https://img.shields.io/github/downloads/bl3ff0/Ounce2NX/total?color=8b3dff" alt="Downloads"></a>
+  <a href="https://github.com/bl3ff0/Ounce2NX-Splatoon-Raiders/releases/latest"><img src="https://img.shields.io/github/v/release/bl3ff0/Ounce2NX-Splatoon-Raiders?label=release&color=8b3dff" alt="Latest release"></a>
+  <a href="https://github.com/bl3ff0/Ounce2NX-Splatoon-Raiders/releases"><img src="https://img.shields.io/github/downloads/bl3ff0/Ounce2NX-Splatoon-Raiders/total?color=8b3dff" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-8b3dff" alt="MIT license"></a>
   <a href="https://github.com/traumzip/Ounce2NX"><img src="https://img.shields.io/badge/fork%20of-traumzip%2FOunce2NX-444" alt="Fork of traumzip/Ounce2NX"></a>
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/bl3ff0/Ounce2NX/releases/latest">Download</a></b> ·
-  <a href="https://github.com/bl3ff0/Ounce2NX/releases/download/v0.1.7.1-splatoon.3/splatoon-raiders-gameplay.mp4">Video</a> ·
+  <b><a href="https://github.com/bl3ff0/Ounce2NX-Splatoon-Raiders/releases/latest">Download</a></b> ·
+  <a href="https://github.com/bl3ff0/Ounce2NX-Splatoon-Raiders/releases/download/v0.1.7.1-splatoon.3/splatoon-raiders-gameplay.mp4">Video</a> ·
   <a href="docs/splatoon-raiders.md">How it runs</a> ·
   <a href="docs/splatoon-raiders-hardware.md">Hardware and overclock</a> ·
   <a href="#getting-started">Getting started</a> ·
@@ -28,7 +28,7 @@ game's shaders for its GPU.
 > [traumzip/Ounce2NX](https://github.com/traumzip/Ounce2NX), based on its
 > version 0.1.7.1. It adds **Splatoon Raiders** and what the runtime needed for
 > it. For the other games, use the original project. Report problems with
-> Splatoon Raiders [here](https://github.com/bl3ff0/Ounce2NX/issues), not there.
+> Splatoon Raiders [here](https://github.com/bl3ff0/Ounce2NX-Splatoon-Raiders/issues), not there.
 
 ## Splatoon Raiders
 
