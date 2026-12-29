@@ -174,7 +174,8 @@ Switch is a trademark of Nintendo. Game names belong to their owners.
   contributions to Ounce2NX that this fork carries too
 - [**RalphElMurr**](https://github.com/RalphElMurr/Ounce2NX-Boost): the author of
   Ounce2NX-Boost. The nine Donkey Kong Bananza speed-ups, their faster shader pack
-  and `docs/bananza-speedups.md` are their work, taken over here from 0.1.7.1.2
+  and `docs/bananza-speedups.md` are their work, taken over here from 0.1.7.1.2.
+  Splatoon Raiders uses two of them too: fewer GPU stops and the reordered shaders
 
 ### This fork
 

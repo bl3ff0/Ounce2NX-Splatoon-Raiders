@@ -8,6 +8,15 @@ What each release fixes, adds, improves or removes.
   [Ounce2NX-Boost](https://github.com/RalphElMurr/Ounce2NX-Boost) 0.1.7.1.2 by
   RalphElMurr ([what they do](docs/bananza-speedups.md)). They need the shader
   step once more. **Merged, not played on a console with this fork yet.**
+- Splatoon Raiders: two of those speed-ups, fewer GPU stops (`fast_lists`) and
+  shaders in a better order for the GPU (`fast_code`, by RalphElMurr;
+  `tools/shaders/fast/choose.py`, new here, picks the order of each shader).
+  They need the shader step once more. Measured on a Switch 1, the same scene in
+  turns of 8 frames, reordered shaders only: about 10% less GPU time on the title
+  screen (25.3 to 22.6 ms), but only about 0.5% on the ship's deck (25.6 to
+  25.5 ms). The picture looks the same and it holds 30 pictures per second in
+  both places. **Tried for about three minutes, on the title screen and the deck
+  only: no mission and no long session yet.**
 - Splatoon Raiders: frame generation to 60 pictures per second can be turned on
   in the settings. **Experimental, off by default**: it runs, but the picture is
   very blurry in motion. See `docs/splatoon-raiders.md`.
