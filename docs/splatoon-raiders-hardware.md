@@ -43,7 +43,7 @@ Section of `/config/horizon-oc/config.ini`. In the menu the GPU step is called
 between frames.
 
 ```ini
-[0100F03ADB3FC000]
+[title ID of Splatoon Raiders: title_id in games/splatoon-raiders/profile.ini, without 0x]
 handheld_cpu=1963
 handheld_gpu=1268
 handheld_mem=2133
