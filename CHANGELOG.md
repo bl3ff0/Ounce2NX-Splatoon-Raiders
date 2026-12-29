@@ -2,6 +2,13 @@
 
 What each release fixes, adds, improves or removes.
 
+## 0.1.7.1-splatoon.4 (this fork)
+
+- Splatoon Raiders: the shader pack builds again. Three shaders failed with
+  "parameter `in offset' must be a constant expression", and the app makes no
+  pack when one fails. The fix is Arthur Freitas' for Ounce2NX 0.1.8 (#157).
+  The other 27,192 shaders translate exactly as before.
+
 ## 0.1.7.1-splatoon.3 (this fork)
 
 - Splatoon Raiders: compressed copies the game asked for once may go to the SD
