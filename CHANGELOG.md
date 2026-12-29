@@ -2,13 +2,24 @@
 
 What each release fixes, adds, improves or removes.
 
-## After 0.1.7.1-splatoon.3 (this fork, not released yet)
+## On the branch, not in a release yet (this fork)
 
 - Splatoon Raiders: frame generation to 60 pictures per second can be turned on
   in the settings. **Experimental, off by default**: it runs, but the picture is
   very blurry in motion. See `docs/splatoon-raiders.md`.
 - `scripts/docker-build.sh`: builds a game's title with Docker only, also meant
   for a Mac (not tried on one yet). See `docs/building.md`.
+
+## 0.1.7.1-splatoon.4 (this fork)
+
+- Splatoon Raiders: the shader pack builds again. Three shaders failed with
+  "parameter `in offset' must be a constant expression", and the app makes no
+  pack when one fails. The fix is Arthur Freitas' for Ounce2NX 0.1.8 (#157).
+  The other 27,192 shaders translate exactly as before.
+- Shader compiler: a fourth one failed with "Error compiling program: -4" since
+  0.1.7. A shader with no register for every value is now compiled once more
+  without merges shared between instructions. Every other shader compiles as
+  before (checked on 2,361 of them).
 
 ## 0.1.7.1-splatoon.3 (this fork)
 

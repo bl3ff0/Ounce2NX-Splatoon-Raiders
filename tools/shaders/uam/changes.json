@@ -103,6 +103,11 @@
       "id": "13b20c7d8c849f8f",
       "what": "compiles faster and in less memory: which values are needed where as sets of bits, the interference graph as lists of numbers, lookups in place of searches, and no more GLSL passes once a round of them changed nothing. The modules are the same (6461 shaders of three games)",
       "rule": []
+    },
+    {
+      "id": "d7dd6764d39dbbce",
+      "what": "a shader with no register for every value is compiled once more without merges shared between instructions, instead of failing with 'Error compiling program: -4' (a debug compute shader of Splatoon Raiders, which compiled before 5eeb1dc744e109c9); every other shader compiles as before",
+      "rule": []
     }
   ]
 }

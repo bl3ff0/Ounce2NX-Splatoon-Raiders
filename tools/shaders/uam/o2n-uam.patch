@@ -11,7 +11,7 @@ index 8a69c35..c07560d 100644
  	'nv50_ir_ssa.cpp',
  	'nv50_ir_target.cpp',
 diff --git a/mesa-imported/codegen/nv50_ir.cpp b/mesa-imported/codegen/nv50_ir.cpp
-index a7adec0..f7f4a33 100644
+index a7adec0..fa99bb9 100644
 --- a/mesa-imported/codegen/nv50_ir.cpp
 +++ b/mesa-imported/codegen/nv50_ir.cpp
 @@ -22,6 +22,7 @@
@@ -48,7 +48,7 @@ index a7adec0..f7f4a33 100644
  } // namespace nv50_ir
  
  extern "C" {
-@@ -1207,8 +1207,79 @@ nv50_ir_init_prog_info(struct nv50_ir_prog_info *info)
+@@ -1207,8 +1207,91 @@ nv50_ir_init_prog_info(struct nv50_ir_prog_info *info)
     info->io.backFaceColor[0] = info->io.backFaceColor[1] = 0xff;
  }
  
@@ -76,10 +76,12 @@ index a7adec0..f7f4a33 100644
 +};
 +
 +static void
-+o2nBuild(O2nBuild &b, const struct nv50_ir_prog_info &in, int fewer)
++o2nBuild(O2nBuild &b, const struct nv50_ir_prog_info &in, int fewer,
++         bool shareMerges = true)
 +{
 +   nv50_ir::schedChoice = nv50_ir::SchedChoice();
 +   nv50_ir::schedChoice.fewer = fewer;
++   nv50_ir::schedChoice.shareMerges = shareMerges;
 +   b.info = in;
 +   b.ret = o2nGenerateCode(&b.info);
 +   b.sched = nv50_ir::schedChoice;
@@ -119,6 +121,16 @@ index a7adec0..f7f4a33 100644
 +      if (o2nBetter(next, best))
 +         best = next;
 +   }
++   // No register for every value either way: again with each instruction's
++   // operands put together for it alone (condenseSrcs). A shared merge is held
++   // until its last reader and cannot be spilled: a debug shader that writes
++   // the same 256 points of an image in four places held 256 of them at once.
++   // Only a program that would be refused gets here.
++   if (best.ret < 0) {
++      o2nBuild(next, in, 0, false);
++      if (next.ret >= 0)
++         best = next;
++   }
 +   *info = best.info;
 +   return best.ret;
 +}
@@ -128,7 +140,7 @@ index a7adec0..f7f4a33 100644
  {
     int ret = 0;
  
-@@ -1272,10 +1343,17 @@ nv50_ir_generate_code(struct nv50_ir_prog_info *info)
+@@ -1272,10 +1355,17 @@ nv50_ir_generate_code(struct nv50_ir_prog_info *info)
     if (prog->dbgFlags & NV50_IR_DEBUG_BASIC)
        prog->print();
  
@@ -146,7 +158,7 @@ index a7adec0..f7f4a33 100644
     prog->getTarget()->runLegalizePass(prog, nv50_ir::CG_STAGE_POST_RA);
  
     prog->optimizePostRA(info->optLevel);
-@@ -1288,6 +1366,13 @@ nv50_ir_generate_code(struct nv50_ir_prog_info *info)
+@@ -1288,6 +1378,13 @@ nv50_ir_generate_code(struct nv50_ir_prog_info *info)
  out:
     INFO_DBG(prog->dbgFlags, VERBOSE, "nv50_ir_generate_code: ret = %i\n", ret);
  
@@ -3076,7 +3088,7 @@ index 5dcbf3c..3715423 100644
     "FACE",
     "POINT_SIZE",
 diff --git a/mesa-imported/codegen/nv50_ir_ra.cpp b/mesa-imported/codegen/nv50_ir_ra.cpp
-index 6df2664..5bd54b8 100644
+index 6df2664..a701963 100644
 --- a/mesa-imported/codegen/nv50_ir_ra.cpp
 +++ b/mesa-imported/codegen/nv50_ir_ra.cpp
 @@ -20,8 +20,10 @@
@@ -4198,7 +4210,7 @@ index 6df2664..5bd54b8 100644
 +   // result would overwrite a tuple another instruction still reads (two
 +   // reads at the same coordinates). A texgrad's gradients are its source 1,
 +   // and its result one definition.
-+   const bool share = !insn->defExists(a);
++   const bool share = schedChoice.shareMerges && !insn->defExists(a);
 +   for (std::list<Instruction *>::iterator it = shareMerges.begin();
 +        share && it != shareMerges.end(); ++it) {
 +      Instruction *m = *it;
@@ -5377,10 +5389,10 @@ index 0000000..ec5fe98
 +} // namespace nv50_ir
 diff --git a/mesa-imported/codegen/nv50_ir_sched_gm107.h b/mesa-imported/codegen/nv50_ir_sched_gm107.h
 new file mode 100644
-index 0000000..65d9e64
+index 0000000..a264e91
 --- /dev/null
 +++ b/mesa-imported/codegen/nv50_ir_sched_gm107.h
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,64 @@
 +#ifndef __NV50_IR_SCHED_GM107_H__
 +#define __NV50_IR_SCHED_GM107_H__
 +
@@ -5396,6 +5408,9 @@ index 0000000..65d9e64
 +{
 +   int fewer;     // registers to stay below what keeps as many warps running
 +
++   bool shareMerges; // one merge for all who read the same sources
++                     // (nv50_ir_ra.cpp, condenseSrcs)
++
 +   int registers; // out: the most registers for as many warps as the source
 +                  // needs registers for
 +   unsigned cycles; // out: loneCycles
@@ -5403,7 +5418,7 @@ index 0000000..65d9e64
 +   unsigned spilled; // out: bytes of local memory for the values that found
 +                     // no register
 +
-+   SchedChoice() : fewer(0), registers(0), cycles(0), instructions(0),
++   SchedChoice() : fewer(0), shareMerges(true), registers(0), cycles(0), instructions(0),
 +                   spilled(0) {}
 +};
 +extern SchedChoice schedChoice;
