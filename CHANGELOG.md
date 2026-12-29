@@ -4,6 +4,10 @@ What each release fixes, adds, improves or removes.
 
 ## On the branch, not in a release yet (this fork)
 
+- Donkey Kong Bananza: the nine speed-ups of
+  [Ounce2NX-Boost](https://github.com/RalphElMurr/Ounce2NX-Boost) 0.1.7.1.2 by
+  RalphElMurr ([what they do](docs/bananza-speedups.md)). They need the shader
+  step once more. **Merged, not played on a console with this fork yet.**
 - Splatoon Raiders: frame generation to 60 pictures per second can be turned on
   in the settings. **Experimental, off by default**: it runs, but the picture is
   very blurry in motion. See `docs/splatoon-raiders.md`.
@@ -65,6 +69,22 @@ Based on 0.1.7.1 (25 December 2026).
   the scene's size alone where a smaller one does not make frames shorter.
 
 ## 0.1.7.1
+
+**Donkey Kong Bananza speed-ups, based on Ounce2NX 0.1.7.1** (unofficial)
+
+The speed-ups let the game run at about 21-29 fps (from about 16-21) without
+overclocking: handheld, 1280x720, CPU 1020 MHz, GPU 460.8 MHz, memory 1600 MHz.
+Measured on one Switch with a nearly identical build.
+
+- Experimental, not tested in every layer: tested in the Lagoon Layer, currently
+  being tested in the Canyon Layer.
+- Nine speed-ups, on by default ([what they do](docs/bananza-speedups.md)).
+- The app makes the faster shaders from your own game. This took about 9 minutes
+  on a fast PC and takes longer on slower ones.
+- Already have Bananza from 0.1.7.1? Run the shader step once more, then an
+  update of the title is enough.
+
+The rest is the original's list for 0.1.7.1:
 
 Donkey Kong Bananza: make the menu pictures again with this version, then
 build the full title. Its shader pack and movies stay valid.

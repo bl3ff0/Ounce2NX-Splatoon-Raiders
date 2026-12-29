@@ -830,6 +830,7 @@ PACK_MAGICS = (PACK_MAGIC, PACK_MAGIC_Z)
 PACKED_SHADERS = "shaders"  # below PACKED_WORK: compressed copies of older packs
 SBUF_NAME = "shaders.sbuf"  # O2N_SBUF_NAME
 PACK_FIX_NAME = "shaders.fix.pack"  # O2N_PACK_FIX_NAME
+PACK_FAST_NAME = "shaders.fast.pack"  # O2N_PACK_FAST_NAME
 PACK_ALT_NAMES = ("shaders.alt.pack", "shaders.alt2.pack",
                   "shaders.alt3.pack")  # O2N_PACK_ALT_NAMES
 MOVIES_NAME = "movies.pack"  # O2N_ROVL_NAME
@@ -1097,8 +1098,8 @@ def read_frame_ahead(path):
         return None
     at, v = lines[-1]
     v = v.strip()
-    if v not in ("off", "on", "alternate"):
-        die("%s: gpu_frame_ahead must be off, on or alternate" % at)
+    if v not in ("off", "on", "alternate", "late"):
+        die("%s: gpu_frame_ahead must be off, on, alternate or late" % at)
     return v
 
 
@@ -1664,7 +1665,7 @@ def read_patches(path):
 
 
 SWAP_RE = re.compile(r"(?:@(\S+) )?([0-9a-fA-F]{16}) ([0-9a-fA-F]{16})(?: .*)?")
-SHADER_SWAP_MAX = 128  # O2N_SHADER_SWAP_MAX
+SHADER_SWAP_MAX = 256  # O2N_SHADER_SWAP_MAX
 DEPTH_OFF_RE = re.compile(r"(?:@(\S+) )?([0-9a-fA-F]{16})(?: .*)?")
 SHADER_DEPTH_OFF_MAX = 64  # O2N_SHADER_DEPTH_OFF_MAX
 
@@ -2605,6 +2606,18 @@ def push_fix(card, prof, required):
     card.put(small_pack(prof, [src])[0], remote, full=True)
 
 
+def push_fast(card, prof):
+    """shaders.fast.pack next to the profile's shader pack (tools/shaders/fast);
+    without one, the console's copy is removed: it belongs to another pack."""
+    src = os.path.join(os.path.dirname(os.path.expanduser(prof.get("shader_pack", ""))),
+                       PACK_FAST_NAME)
+    remote = "%s/games/%s/%s" % (ROOT, prof["folder"], PACK_FAST_NAME)
+    if os.path.isfile(src):
+        card.put(src, remote, full=True)
+    elif card.remove(remote):
+        print("  removed stale %s" % PACK_FAST_NAME)
+
+
 def push_movies(card, prof):
     """The profile's movie_pack to games/<folder>/movies.pack."""
     src = os.path.expanduser(prof["movie_pack"])
@@ -2715,8 +2728,8 @@ def cmd_push_game(card, args):
 
 
 def push_pack(card, prof):
-    """The shader pack, its parts, its storage and fold tables and its fix
-    pack."""
+    """The shader pack, its parts, its storage and fold tables, its fix pack
+    and its fast pack."""
     parts = small_pack(prof, pack_parts(os.path.expanduser(prof["shader_pack"])))
     for n, part in enumerate(parts):
         name = PACK_NAME if n == 0 else PACK_PART_FMT % n
@@ -2724,6 +2737,7 @@ def push_pack(card, prof):
     push_sbuf(card, prof, False)
     push_gsfold(card, prof, False)
     push_fix(card, prof, False)
+    push_fast(card, prof)
     # Higher parts left from an earlier, larger pack would still be read.
     for n in range(len(parts), PACK_PARTS):
         if card.remove("%s/games/%s/%s" % (ROOT, prof["folder"], PACK_PART_FMT % n)):
@@ -2960,7 +2974,8 @@ def rm_targets(card, folder, title, parts):
         elif part == "pack":
             add(part, game, with_parts(PACK_NAME, *[PACK_PART_FMT % k
                                                     for k in range(1, PACK_PARTS)],
-                                       PACK_FIX_NAME, *PACK_ALT_NAMES, SBUF_NAME, GSFOLD_NAME,
+                                       PACK_FIX_NAME, PACK_FAST_NAME, *PACK_ALT_NAMES,
+                                       SBUF_NAME, GSFOLD_NAME,
                                        WARM_NAME),
                 top)
         elif part == "fix":

@@ -141,7 +141,10 @@ static uint32_t g_low_win_frame, g_low_run_frame;
 /* The runtime heap (O2N_LAUNCHER_HEAP): the most malloc took from it at a
    tick (newlib keeps no peak), at most every 100 ms; logged when it grew. */
 #define HEAP_SAMPLE_NS 100000000ull
+/* newlib's own counters (mallocr.c); arena is always up to date. */
+extern struct mallinfo __malloc_current_mallinfo;
 static uint64_t g_heap_most, g_heap_used, g_heap_logged;
+#define HEAP_USED_EVERY 20u /* samples of the arena to one of what is in use */
 static u64 g_heap_sampled;
 
 static struct {
@@ -1981,12 +1984,18 @@ static bool tick(void)
     u64 t = armGetSystemTick();
     if (!g_heap_sampled || armTicksToNs(t - g_heap_sampled) >= HEAP_SAMPLE_NS) {
         g_heap_sampled = t;
-        struct mallinfo mi = mallinfo();
-        if ((uint64_t)mi.uordblks > g_heap_used) {
-            g_heap_used = (uint64_t)mi.uordblks;
+        const uint64_t arena = (uint64_t)__malloc_current_mallinfo.arena;
+        if (arena > g_heap_most) {
+            g_heap_most = arena;
         }
-        if ((uint64_t)mi.arena > g_heap_most) {
-            g_heap_most = (uint64_t)mi.arena;
+        /* What of it is in use: mallinfo() walks every free block with the
+           heap locked, so only now and then. */
+        static uint32_t looks;
+        if (looks++ % HEAP_USED_EVERY == 0) {
+            const uint64_t used = (uint64_t)mallinfo().uordblks;
+            if (used > g_heap_used) {
+                g_heap_used = used;
+            }
         }
     }
     oom_run_check(t);

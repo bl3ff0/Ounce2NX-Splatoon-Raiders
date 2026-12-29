@@ -174,6 +174,35 @@ int32_t o2n_gate_own_priority(uint64_t *tid);
 /* The game core number a thread asked for when the gate folded it (3 and
    up), or -1: its console cores are the ones it asked for. */
 int32_t o2n_gate_vcore_of(uint64_t tid);
+/* Where the threads run that the game pins to one core of 1 and up
+   (fast_ahead). The drawing thread (gfx_service.c) sits on core 3 above
+   every game thread, so a game worker pinned to that core waits for as long
+   as a frame's commands are being sent, and the main thread waits for the
+   worker.
+   OFF: on the core the game asked for (folded).
+   MAIN: those of its core 3 on the main thread's core, where they run while
+   the main thread waits.
+   ANY: the workers (the main thread's priority, one more or less) on
+   whichever core is idle, still telling the game the core it asked for.
+   With MAIN and ANY the main thread runs above the workers. Any thread. */
+enum { O2N_SPREAD_OFF, O2N_SPREAD_MAIN, O2N_SPREAD_ANY };
+void o2n_gate_spread(uint32_t mode);
+/* The game's main thread itself, each frame: takes the priority the mode
+   asks for. */
+void o2n_gate_spread_main(void);
+/* The main thread's waits of 0.2 ms and more by where they came from, for
+   the report. The slots are filled from 0; ticks 0 ends them. */
+#define O2N_CHAIN_DEPTH 7u
+#define O2N_CHAINS 24u
+typedef struct {
+    uint64_t at[O2N_CHAIN_DEPTH], ticks, calls;
+} O2nWaitChain;
+extern O2nWaitChain g_o2n_main_chains[O2N_CHAINS];
+/* The main thread's yields that became a 2 us spin; only grows. */
+extern uint64_t g_o2n_main_spins;
+/* A movie decoder of the game's is open: its main thread sleeps at yields as ever. */
+extern uint32_t g_o2n_movie_on;
+
 /* Game yields (SleepThread 0, -1, -2) and timed sleeps the gate passed on,
    and the time the timed sleeps asked for, in ns; all only grow. */
 typedef struct {
@@ -184,9 +213,21 @@ typedef struct {
 extern O2nGateSleeps g_o2n_gate_sleeps;
 /* The runtime's own threads, for the frame pacing CPU line: a name (a
    string literal) and a thread handle that stays open. */
-#define O2N_GATE_OWN_MAX 8u
+#define O2N_GATE_OWN_MAX 10u
 void o2n_gate_note_own_thread(const char *name, uint32_t handle);
 uint32_t o2n_gate_own_threads(const char **names, uint32_t *handles, uint32_t max);
+/* Before such a thread ends and its handle is closed. */
+void o2n_gate_forget_own_thread(uint32_t handle);
+
+/* Threads the application may still make: 96 in all, the game's, the
+   runtime's and libvpx's (a big number if the kernel does not tell). */
+int32_t o2n_threads_left(void);
+/* Threads of the runtime that end when others are short of them
+   (g_o2n_threads_spare, how many run now), once g_o2n_threads_want is set. */
+extern uint32_t g_o2n_threads_spare, g_o2n_threads_want;
+/* Room for n more threads: asks the spare ones to end if there is none and
+   waits for them, 300 ms at most. Any thread. */
+bool o2n_threads_need(int32_t n);
 /* "WaitSynchronization" etc., or "?" */
 const char *o2n_gate_svc_name(uint32_t n);
 
@@ -200,6 +241,9 @@ extern O2nFrameWaits g_o2n_frame_waits;
    and its SVC time, added up the same way (the frame pacing report). */
 extern uint64_t g_o2n_feed_tls;
 extern O2nFrameWaits g_o2n_feed_waits;
+/* The thread that waits for the frame fence, the same way. */
+extern uint64_t g_o2n_main_tls;
+extern O2nFrameWaits g_o2n_main_waits;
 
 /* Where the game mapped its first shared memory of O2N_HID_SHMEM_SIZE bytes,
    the size of the HID service's (the controllers' states; libnx

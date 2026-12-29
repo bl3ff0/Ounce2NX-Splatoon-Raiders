@@ -9,6 +9,8 @@
 #include "vpx_glue.h"
 #include "o2n/arena.h"
 #include "o2n/commit.h"
+#include "o2n/gate.h"
+#include "o2n/gfx.h"
 #include "o2n/loader.h"
 #include "o2n/log.h"
 #include "o2n/yuv.h"
@@ -36,6 +38,7 @@
 #define VPX_STACK (512u << 10)
 #define WORKER_PRIO 0x2C /* the game's default thread priority */
 #define WORKER_CORES 0x7
+#define WORKER_CORES_FAST 0x6 /* fast_ahead: core 0 is the main thread's */
 #define BIG_VPX_ALLOC (256u << 10)
 #define REPORT_PACKETS 300
 
@@ -279,6 +282,29 @@ static int vt_sync(VPxWorker *w)
     return !w->had_error;
 }
 
+/* A libvpx thread could not be made (o2n_vpx_no_thread). */
+static bool g_vt_none;
+
+bool o2n_vpx_no_thread(void)
+{
+    return __atomic_load_n(&g_vt_none, __ATOMIC_ACQUIRE);
+}
+
+unsigned o2n_vpx_threads(void)
+{
+    if (!g_o2n_gfx.fast_options) {
+        return O2N_VPX_THREADS;
+    }
+    /* One more than it takes, for the game. */
+    if (!__atomic_exchange_n(&g_vt_none, false, __ATOMIC_ACQ_REL) &&
+        o2n_threads_need(O2N_VPX_THREADS + 1)) {
+        return O2N_VPX_THREADS;
+    }
+    O2N_INFO("movie: %ld threads left for the application: this decoder uses none of its own",
+             (long)o2n_threads_left());
+    return 1;
+}
+
 static int vt_reset(VPxWorker *w)
 {
     w->had_error = 0;
@@ -292,10 +318,12 @@ static int vt_reset(VPxWorker *w)
     mutexInit(&im->m);
     condvarInit(&im->c);
     w->impl_ = im;
-    int core = (int)(g_vt_next++ % 3);
+    const bool fast = (g_o2n_gfx.fast & O2N_FAST_CORES) != 0;
+    int core = fast ? 1 + (int)(g_vt_next++ % 2) : (int)(g_vt_next++ % 3);
     Result rc = threadCreate(&im->t, vt_loop, w, NULL, VPX_STACK, WORKER_PRIO, core);
     if (R_SUCCEEDED(rc)) {
-        svcSetThreadCoreMask(im->t.handle, -3, WORKER_CORES); /* keep the ideal core */
+        svcSetThreadCoreMask(im->t.handle, -3,
+                             fast ? WORKER_CORES_FAST : WORKER_CORES); /* keep the ideal core */
         w->status_ = VPX_WORKER_STATUS_OK; /* before it runs: it waits while OK */
         rc = threadStart(&im->t);
         if (R_FAILED(rc)) {
@@ -304,6 +332,7 @@ static int vt_reset(VPxWorker *w)
     }
     if (R_FAILED(rc)) {
         O2N_ERR("movie: libvpx thread: 0x%x", rc);
+        __atomic_store_n(&g_vt_none, g_o2n_gfx.fast_options, __ATOMIC_RELEASE);
         w->status_ = VPX_WORKER_STATUS_NOT_OK;
         w->impl_ = NULL;
         free(im);
@@ -368,7 +397,7 @@ static bool codec_open(O2nMovieDec *d, uint32_t k, int w, int h)
 {
     const char *name = d->type == MV_TYPE_VP8 ? "VP8" : "VP9";
     struct mallinfo m0 = mallinfo();
-    vpx_codec_dec_cfg_t cfg = {.threads = O2N_VPX_THREADS, .w = (unsigned)w, .h = (unsigned)h};
+    vpx_codec_dec_cfg_t cfg = {.threads = o2n_vpx_threads(), .w = (unsigned)w, .h = (unsigned)h};
     vpx_codec_iface_t *iface = d->type == MV_TYPE_VP8 ? vpx_codec_vp8_dx() : vpx_codec_vp9_dx();
     vpx_codec_err_t e = vpx_codec_dec_init(&g_vpx[k], iface, &cfg, 0);
     if (e) {
@@ -393,7 +422,7 @@ static bool codec_open(O2nMovieDec *d, uint32_t k, int w, int h)
     struct mallinfo m1 = mallinfo();
     O2N_INFO("movie: decoder %u: libvpx %s, %s decoder, %d threads; newlib heap in use %lu -> "
              "%lu KiB",
-             k, vpx_codec_version_str(), name, O2N_VPX_THREADS, (unsigned long)(m0.uordblks >> 10),
+             k, vpx_codec_version_str(), name, (int)cfg.threads, (unsigned long)(m0.uordblks >> 10),
              (unsigned long)(m1.uordblks >> 10));
     return true;
 }
@@ -407,7 +436,15 @@ static bool decode(O2nMovieDec *d, uint32_t k, const uint8_t *p, int32_t n, int3
         return false;
     }
     uint64_t t0 = now_ns();
-    if (vpx_codec_decode(&g_vpx[k], p, (unsigned)n, NULL, 0)) {
+    vpx_codec_err_t e = vpx_codec_decode(&g_vpx[k], p, (unsigned)n, NULL, 0);
+    if (e && o2n_vpx_no_thread()) {
+        codec_close(k);
+        if (!codec_open(d, k, w, h)) {
+            return false;
+        }
+        e = vpx_codec_decode(&g_vpx[k], p, (unsigned)n, NULL, 0);
+    }
+    if (e) {
         if (!(d->once & (1u << 16))) {
             d->once |= 1u << 16;
             const char *det = vpx_codec_error_detail(&g_vpx[k]);
@@ -575,7 +612,9 @@ bool o2n_movie_worker_start(void)
     }
     Result rc = threadCreate(&g_worker, worker_main, NULL, NULL, WORKER_STACK, WORKER_PRIO, -2);
     if (R_SUCCEEDED(rc)) {
-        svcSetThreadCoreMask(g_worker.handle, -3, WORKER_CORES);
+        const bool fast = (g_o2n_gfx.fast & O2N_FAST_CORES) != 0;
+        svcSetThreadCoreMask(g_worker.handle, fast ? 1 : -3,
+                             fast ? WORKER_CORES_FAST : WORKER_CORES);
         rc = threadStart(&g_worker);
         if (R_FAILED(rc)) {
             threadClose(&g_worker);

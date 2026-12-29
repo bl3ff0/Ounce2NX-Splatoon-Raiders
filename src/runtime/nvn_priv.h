@@ -17,6 +17,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "o2n/nvn_pack.h"
 #include "o2n/gfx.h"
 #include "o2n/gsfold.h"
 #include "o2n/held.h"
@@ -102,6 +103,21 @@ enum {
     OP_PUSH_CONST,    /* nvnCommandBufferPush{Graphics,Compute}Constants: RecPush */
     OP_COUNT
 };
+
+/* The objects a recording draws, noted while the game records it (nvn_dk.c,
+   "objects the last frame's depth hides"): c the command buffer, on the game's
+   thread. o2n_ol_end puts the note's place into the list's last record. Only
+   called while g_o2n_ol_on. */
+extern bool g_o2n_ol_on;
+void o2n_ol_begin(const O2nNvnCmd *c);
+void o2n_ol_targets(const O2nNvnCmd *c, uint32_t depth, uint32_t ncolor);
+void o2n_ol_program(const O2nNvnCmd *c, uint32_t prog, uint32_t stages);
+void o2n_ol_ubo(const O2nNvnCmd *c, uint32_t slot, uint64_t addr, uint64_t size);
+void o2n_ol_vbuf(const O2nNvnCmd *c, uint64_t addr, uint64_t size);
+void o2n_ol_draw(const O2nNvnCmd *c);
+void o2n_ol_call(const O2nNvnCmd *c, uint64_t handle, bool copied);
+void o2n_ol_end(O2nNvnCmd *c);
+void o2n_ol_ended(const O2nNvnCmd *c, uint64_t handle);
 
 /* gpu_timestamps (O2N_TS_*), for nvnDeviceGetTimestampInNanoseconds. */
 uint32_t o2n_nvn_ts_mode(void);
@@ -487,6 +503,9 @@ typedef struct {
        memory: 0 not looked at yet, 1 none does, 2 one does. */
     uint32_t tex_gen, watched;
     uint8_t lone;
+    /* Service thread: the part that has held render targets, from the first
+       to the end of the last (rt_hi 0: none; nvn_dk.c tb_first). */
+    int64_t rt_lo, rt_hi;
     /* Virtual pools (nvn_vpool.c): the GPU range and its mapped runs, or,
        when the boot self-test found no working page mapping, the physical
        pool this one is aliased onto (alias: its slot; flags then lack
@@ -632,6 +651,9 @@ uint32_t o2n_nvn_feed_pick(uint64_t *ticks);
    before, and service calls that waited for the GPU first, with their
    ticks. */
 extern uint32_t g_nvn_sync_pub[NVN_MAX_QUEUES]; /* fences published per queue (sync_publish) */
+/* gpu_frame_ahead = late: the GPU has passed the scene of the frame whose
+   fence ran last. Any thread. */
+bool o2n_nvn_fa_scene_passed(void);
 extern uint32_t g_nvn_fa_on, g_nvn_fa_slot, g_nvn_fa_pending, g_nvn_fa_seq, g_nvn_fa_val;
 extern volatile uint32_t *g_nvn_fa_sem;
 extern uint64_t g_nvn_fa_answers, g_nvn_fa_prev_waits, g_nvn_fa_settles, g_nvn_fa_settle_ticks,
@@ -685,6 +707,7 @@ typedef struct {
        its views start from (o2n_nvn_view). */
     uint8_t swizzle[4], has_swizzle, dsmode;
     uint8_t samples, target; /* the texture's (multisample resolves) */
+    uint8_t rt; /* it lies where render targets have been (nvn_dk.c tb_first) */
     /* Levels left out (NvnTex cut, texture_size): img is the chain from that
        level on, and width and height are that level's. */
     uint8_t cut;
@@ -791,11 +814,25 @@ typedef struct {
     uint16_t tex, samp;
 } NvnC2Tex;
 
+/* A shader's other versions (nvn_pack.h O2N_PACK_VERS), with their scratch. */
+typedef struct {
+    DkShader sh[O2N_PACK_VERS];
+    uint32_t scratch[O2N_PACK_VERS];
+} NvnShVers;
+
 typedef struct {
     DkShader shader;
     DkShader *alt; /* O2N_PACK_ALTS modules, NULL none (has_alt) */
     uint32_t dk_stage;
     uint32_t scratch; /* per_warp_scratch_sz of the module */
+    /* Its other versions, NULL none: ver_ok bit n - 1 version n is loaded,
+       bit n + 7 the build for the next finer detail does for it as it is
+       (nvn_dk.c ver_pick). */
+    NvnShVers *vers;
+    uint16_t ver_ok;
+    bool smooth; /* texture 0 wants a linear sampler (O2N_PACK_SMOOTH) */
+    bool ver_swap; /* they belong to the shader it is swapped for (shader_swap) */
+    bool lean;     /* its version 2 is loaded as the shader itself (lean_module) */
     uint64_t key;
     uint8_t ncbuf, ntex, nimg, nsbuf, nc2tex;
     NvnBind cbuf[16], tex[NVN_SH_MAX_BIND], img[8], sbuf[16];
@@ -935,6 +972,7 @@ typedef struct {
        nvn_dk.c vtx_check: a draw whose attributes read a buffer slot with
        no buffer. */
     uint64_t vbuf_addr[16];
+    uint64_t vbuf0_size; /* of slot 0 */
     uint32_t vattr[32];
     uint32_t nvattr;
     /* vtx_check found these good: checked again only after an attribute
@@ -1051,6 +1089,18 @@ typedef struct {
     uint8_t rt_quiet;
     uint8_t rt_owed; /* such passes ended with no barrier: one before the next write */
     uint32_t chmask_off;
+    /* fast_lists (nvn_dk.c tb_targets), since the last wait for what was
+       drawn: tb_left: a pass was left with no wait behind it; tb_d, tb_nd:
+       the textures drawn, tb_r, tb_nr: those read; tb_full: there were more.
+       tb_mask: each stage's slots with a texture that is followed (images
+       from TB_IMAGE on), tb_tex: which; tb_gen: g_tb_gen when they were all
+       looked at. tb_any: a separate texture was bound, which these do not
+       follow. */
+    uint8_t tb_left, tb_full, tb_any, tb_nd, tb_nr;
+    uint32_t tb_d[24], tb_r[24];
+    uint32_t tb_gen;
+    uint64_t tb_mask[NVN_STAGES];
+    uint32_t tb_tex[NVN_STAGES][40];
     /* A draw went into last_rt that nvn_dk.c ck_drawn has not seen yet. */
     uint8_t rt_drawn;
     /* The colour state's logic op and the channel masks (4 bits a target)
@@ -1062,9 +1112,20 @@ typedef struct {
        these, past which the GPU writes nothing. */
     uint8_t rt_n, rt_ds;
     uint32_t clip_w, clip_h;
+    /* The game's whole colour state (OP_COLOR). */
+    uint32_t game_color;
     /* State a frame not shown set and the GPU has not got yet (nvn_dk.c
        held_send): empty outside such a submit. */
     O2nHeld held;
+    /* Half or a quarter of the pixels (nvn_dk.c half_set): the pass bound may
+       be drawn so (half_wanted), and how (half_level); how the GPU is set
+       now, and which build the bound pixel shader is: 0 whole, 1 half, 2 a
+       quarter. */
+    uint8_t half_pass, half_level, half, half_ps;
+    uint8_t half_n;   /* the pass's colour targets */
+    uint16_t half_w, half_h; /* its targets' width and height where odd, else 0 */
+    uint8_t have_ms, ms_multi; /* the game's multisample state, more than one sample */
+    DkMultisampleState ms;
 } NvnReplayState;
 
 typedef struct {
@@ -1074,7 +1135,8 @@ typedef struct {
     DkCmdBuf cb;
     NvnReplayState rs;
     uint64_t submits, records, draws, skipped_draws;
-    uint32_t scratch; /* per-warp scratch of the deko3d queue */
+    uint32_t scratch;    /* per-warp scratch graphics shaders have (gfx_scratch_grow) */
+    uint32_t cs_scratch; /* ... and compute shaders: the deko3d queue's */
     bool main;        /* the queue with the pack's graphics scratch (nvn_dk.c) */
     uint32_t in_error; /* the deko3d queue was in its error state at a submit
                           (nvnQueueGetError reads it on a game thread) */
@@ -1082,6 +1144,9 @@ typedef struct {
        since its last barrier that waits for it, and the bits of the game
        barriers since that work. Service thread. */
     bool cs_open;
+    /* The next indirect draw waits until the GPU has read all commands before
+       it (indirect_ahead): work since the last one may write its arguments. */
+    bool ind_wait;
     uint32_t cs_bits;
     uint64_t cs_keys[8]; /* the open stretch's distinct compute shaders (the first 8) */
     uint8_t cs_nkeys;
@@ -1120,6 +1185,7 @@ typedef struct {
        runs later shows the frame as the game presented it. */
     int32_t shown_crop[4];
     int32_t shown_interval;
+    uint32_t pic_w;  /* the width of the picture shown last: the crop's, else the texture's */
 } NvnWinHost;
 
 /* Pools with a texture that holds a clear the replay may leave out, and their
@@ -1182,6 +1248,16 @@ static inline NvnTexHost *nvn_tex_host(uint32_t slot)
     }
     NvnTexHost *b = __atomic_load_n(&g_nvn.tex[(slot - 1) / NVN_TEX_BLOCK], __ATOMIC_ACQUIRE);
     return b ? &b[(slot - 1) % NVN_TEX_BLOCK] : 0;
+}
+
+/* Does it lie in the part of its pool that has held render targets? */
+static inline bool nvn_tex_rt(const NvnTexHost *h)
+{
+    if (!h->used || !h->pool) {
+        return false;
+    }
+    const NvnPoolHost *p = &g_nvn.pools[h->pool - 1];
+    return h->poff < p->rt_hi && h->poff + (int64_t)h->bytes > p->rt_lo;
 }
 
 static inline NvnProgHost *nvn_prog_host(uint32_t slot)

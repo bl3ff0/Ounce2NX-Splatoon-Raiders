@@ -61,7 +61,8 @@ game's shaders for its GPU.
 - Pokopia
 - Mario Tennis Fever
 - Fast Fusion
-- Donkey Kong Bananza (experimental)
+- Donkey Kong Bananza (experimental), with
+  [speed-ups](docs/bananza-speedups.md)
 - Mewgenics
 - **Splatoon Raiders** (needs overclocking; only in this fork)
 
@@ -171,6 +172,9 @@ Switch is a trademark of Nintendo. Game names belong to their owners.
   fork stands on that work
 - [P4rfa1t](https://github.com/P4rfa1t/Ounce2NX), Arthur Freitas and dzkkt:
   contributions to Ounce2NX that this fork carries too
+- [**RalphElMurr**](https://github.com/RalphElMurr/Ounce2NX-Boost): the author of
+  Ounce2NX-Boost. The nine Donkey Kong Bananza speed-ups, their faster shader pack
+  and `docs/bananza-speedups.md` are their work, taken over here from 0.1.7.1.2
 
 ### This fork
 

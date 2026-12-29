@@ -108,6 +108,11 @@
       "id": "d7dd6764d39dbbce",
       "what": "a shader with no register for every value is compiled once more without merges shared between instructions, instead of failing with 'Error compiling program: -4' (a debug compute shader of Splatoon Raiders, which compiled before 5eeb1dc744e109c9); every other shader compiles as before",
       "rule": []
+    },
+    {
+      "id": "0bfd8c822b1b6fa1",
+      "what": "with O2N_UAM_FAST=1 in the environment (tools/shaders/fast: a game's fast shader pack) small branches become straight code, and the instructions are put in an order made for the GPU's waits and register banks. Without it the modules are the same",
+      "rule": []
     }
   ]
 }

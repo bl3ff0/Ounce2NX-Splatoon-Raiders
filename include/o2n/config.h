@@ -424,7 +424,8 @@ enum { O2N_TILED_CACHE_OFF = 0, O2N_TILED_CACHE_ON = 1, O2N_TILED_CACHE_ALTERNAT
 enum { O2N_CLEAR_SKIP_ON = 0, O2N_CLEAR_SKIP_OFF = 1, O2N_CLEAR_SKIP_ALTERNATE = 2 };
 enum { O2N_TARGET_BARRIER_ON = 0, O2N_TARGET_BARRIER_OFF = 1, O2N_TARGET_BARRIER_ALTERNATE = 2 };
 enum { O2N_SYNC_AHEAD_OFF = 0, O2N_SYNC_AHEAD_ON = 1, O2N_SYNC_AHEAD_ALTERNATE = 2 };
-enum { O2N_FRAME_AHEAD_OFF = 0, O2N_FRAME_AHEAD_ON = 1, O2N_FRAME_AHEAD_ALTERNATE = 2 };
+enum { O2N_FRAME_AHEAD_OFF = 0, O2N_FRAME_AHEAD_ON = 1, O2N_FRAME_AHEAD_ALTERNATE = 2,
+       O2N_FRAME_AHEAD_LATE = 3 };
 enum { O2N_RENDER_COND_ON = 0, O2N_RENDER_COND_OFF = 1, O2N_RENDER_COND_ALTERNATE = 2 };
 enum { O2N_CACHED_POOLS_UNCACHED = 0, O2N_CACHED_POOLS_CACHED = 1 };
 enum { O2N_DITHER_KEEP = 0, O2N_DITHER_FLAT = 1 };
@@ -438,7 +439,7 @@ enum { O2N_TS_NS = 0, O2N_TS_RAW = 1 };
    game, with the same bindings, built into the pack (or the fix pack) under
    its own key. Which shaders and what replaces them are per game (the
    profile); the mechanism is not. */
-#define O2N_SHADER_SWAP_MAX 128
+#define O2N_SHADER_SWAP_MAX 256
 typedef struct {
     uint64_t from, to;
     uint8_t option; /* index into option + 1; 0: always */
@@ -761,8 +762,10 @@ typedef struct {
        sync_ahead_bad_line; the boot refuses. */
     uint32_t sync_ahead;
     uint32_t sync_ahead_bad_line;
-    /* gpu_frame_ahead = off | on | alternate: whether the game's wait for
-       its frame fence (the sync waited on longest, by the thread that
+    /* gpu_frame_ahead = off | on | alternate | late (late: as on, but not
+       before the GPU has drawn the frame's scene too, at the game's upscale
+       of it, a compute shader that a shader_swap replaces): whether the
+       game's wait for its frame fence (the sync waited on longest, by the thread that
        waits for window textures) is answered once the service thread has
        handed that frame's work to the GPU and the GPU has passed the
        frame before (O2N_FRAME_AHEAD_*): the game builds its next frame

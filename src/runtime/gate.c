@@ -54,6 +54,9 @@ bool g_o2n_lock_spin_on;
 uint64_t g_o2n_frame_tls;
 uint64_t g_o2n_feed_tls;
 O2nFrameWaits g_o2n_feed_waits;
+uint64_t g_o2n_main_tls;
+O2nFrameWaits g_o2n_main_waits;
+O2nWaitChain g_o2n_main_chains[O2N_CHAINS];
 O2nFrameWaits g_o2n_frame_waits;
 uint64_t g_o2n_hid_shmem;
 
@@ -645,12 +648,23 @@ static void vcore_set(uint32_t handle, uint64_t mask)
     if (R_FAILED(svcGetThreadId(&tid, (Handle)handle))) {
         return;
     }
-    int32_t core = mask && !(mask & (mask - 1)) && __builtin_ctzll(mask) >= 3
+    /* With the options fast_* cores 1 and 2 as well: such a thread may be on
+       another one (o2n_gate_spread). */
+    const int first = g_o2n_gfx.fast_options ? 1 : 3;
+    int32_t core = mask && !(mask & (mask - 1)) && __builtin_ctzll(mask) >= first
                        ? __builtin_ctzll(mask)
                        : -1;
     o2n_spin_lock(&g_vcore_lock);
     uint32_t i = 0, n = g_vcore_n;
     for (; i < n && g_vcore[i].tid != tid; i++) {
+    }
+    if (i == n && core >= 0) { /* an ended thread's place */
+        for (i = 0; i < n && g_vcore[i].tid; i++) {
+        }
+        if (i < n) {
+            __atomic_store_n(&g_vcore[i].core, core, __ATOMIC_RELAXED);
+            __atomic_store_n(&g_vcore[i].tid, tid, __ATOMIC_RELEASE);
+        }
     }
     if (i < n || (core >= 0 && n < VCORE_MAX)) {
         __atomic_store_n(&g_vcore[i].core, core, __ATOMIC_RELAXED);
@@ -673,12 +687,168 @@ int32_t o2n_gate_vcore_of(uint64_t tid)
     return -1;
 }
 
+/* --- where the game's workers run (gate.h o2n_gate_spread) --- */
+
+static uint32_t g_spread;
+
+/* The place of a thread the game pinned to `asked`, with that priority of
+   its own; false: where the game wants it. */
+static bool spread_place(uint32_t mode, int32_t asked, int32_t prio, int32_t *ideal,
+                         uint64_t *mask)
+{
+    const int32_t mp = g_o2n_gate.main_prio;
+    if (asked < 1 || prio < mp - 1) {
+        return false; /* sound, and others that must run at once */
+    }
+    const int32_t c = fold_core(asked, prio);
+    if (mode == O2N_SPREAD_MAIN && c == 3) {
+        *ideal = g_o2n_gate.main_core;
+        *mask = 1ULL << g_o2n_gate.main_core;
+        return true;
+    }
+    if (mode == O2N_SPREAD_ANY && prio <= mp + 1) {
+        *ideal = c;
+        *mask = own_cores();
+        return true;
+    }
+    return false;
+}
+
+void o2n_gate_spread(uint32_t mode)
+{
+    if (__atomic_exchange_n(&g_spread, mode, __ATOMIC_ACQ_REL) == mode) {
+        return;
+    }
+    static uint32_t h[O2N_GATE_MAX_THREADS]; /* one caller: the service thread */
+    const uint32_t n = o2n_gate_threads(h, O2N_GATE_MAX_THREADS);
+    uint32_t moved = 0, back = 0, bad = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        u64 tid = 0;
+        if (R_FAILED(svcGetThreadId(&tid, h[i]))) {
+            continue;
+        }
+        const int32_t asked = o2n_gate_vcore_of(tid);
+        const uint32_t p = thread_place(tid);
+        const int32_t prio =
+            p < O2N_GATE_MAX_THREADS ? __atomic_load_n(&g_thread_prio[p], __ATOMIC_RELAXED) : -1;
+        int32_t ideal = -1;
+        uint64_t mask = 0;
+        if (asked < 1 || prio < 0) {
+            continue;
+        }
+        const bool to = spread_place(mode, asked, prio, &ideal, &mask);
+        if (!to) {
+            mask = 1ULL << fold_core(asked, prio);
+        }
+        if (R_FAILED(svcSetThreadCoreMask(h[i], ideal, mask))) {
+            bad++;
+        } else if (to) {
+            moved++;
+        } else {
+            back++;
+        }
+    }
+    O2N_INFO("game workers: mode %u (0 as the game asks, 1 core 3's on the main thread's core, 2 "
+             "on any core): %u placed so, %u where the game wants them, %u refused",
+             mode, moved, back, bad);
+}
+
+void o2n_gate_spread_main(void)
+{
+    static uint32_t now;
+    const uint32_t mode = __atomic_load_n(&g_spread, __ATOMIC_ACQUIRE);
+    if (now == mode) {
+        return;
+    }
+    now = mode;
+    const int32_t own = o2n_gate_own_priority(NULL);
+    if (own == g_o2n_gate.main_prio) {
+        const Result rc = svcSetThreadPriority(CUR_THREAD_HANDLE, (u32)(mode ? own - 2 : own));
+        O2N_INFO("the game's main thread: priority %d (0x%x)", mode ? own - 2 : own, rc);
+    }
+}
+
+/* The game's main thread's first yield in a while (fast_ahead): what it waits
+   for is mostly a lock another core lets go of at once, and the 20 us sleep
+   lasts about 70. It looks again after 2 us; the yields after that sleep, so
+   a thread on its core that it waits for still gets to run. */
+uint64_t g_o2n_main_spins;
+uint32_t g_o2n_movie_on;
+static bool main_spin(void)
+{
+    static uint64_t last; /* the main thread's own */
+    if (!__atomic_load_n(&g_spread, __ATOMIC_ACQUIRE) ||
+        __atomic_load_n(&g_o2n_movie_on, __ATOMIC_RELAXED) ||
+        (uint64_t)armGetTls() != __atomic_load_n(&g_o2n_main_tls, __ATOMIC_RELAXED)) {
+        return false;
+    }
+    const uint64_t t0 = armGetSystemTick(), was = last;
+    last = t0;
+    if (t0 - was < 1920) { /* 100 us */
+        return false;
+    }
+    while (armGetSystemTick() - t0 < 38) {
+        __asm__ volatile("yield");
+    }
+    __atomic_fetch_add(&g_o2n_main_spins, 1, __ATOMIC_RELAXED);
+    return true;
+}
+
 static const char *g_own_names[O2N_GATE_OWN_MAX];
 static uint32_t g_own_handles[O2N_GATE_OWN_MAX];
 static uint32_t g_own_n;
 
+void o2n_gate_forget_own_thread(uint32_t handle)
+{
+    for (uint32_t i = 0; i < O2N_GATE_OWN_MAX; i++) {
+        uint32_t h = handle;
+        __atomic_compare_exchange_n(&g_own_handles[i], &h, 0, false, __ATOMIC_ACQ_REL,
+                                    __ATOMIC_RELAXED);
+    }
+}
+
+uint32_t g_o2n_threads_spare, g_o2n_threads_want;
+
+int32_t o2n_threads_left(void)
+{
+    u64 h = 0;
+    s64 cur = 0, max = 0;
+    if (R_FAILED(svcGetInfo(&h, InfoType_ResourceLimit, INVALID_HANDLE, 0)) || !h) {
+        return 1000;
+    }
+    bool ok = R_SUCCEEDED(svcGetResourceLimitCurrentValue(&cur, (Handle)h,
+                                                          LimitableResource_Threads)) &&
+              R_SUCCEEDED(svcGetResourceLimitLimitValue(&max, (Handle)h,
+                                                        LimitableResource_Threads));
+    svcCloseHandle((Handle)h);
+    return ok ? (int32_t)(max - cur) : 1000;
+}
+
+bool o2n_threads_need(int32_t n)
+{
+    int32_t left = o2n_threads_left();
+    for (int i = 0; left < n && i < 300; i++) {
+        if (!__atomic_load_n(&g_o2n_threads_spare, __ATOMIC_ACQUIRE)) {
+            break;
+        }
+        __atomic_store_n(&g_o2n_threads_want, 1, __ATOMIC_RELEASE);
+        svcSleepThread(1000000);
+        left = o2n_threads_left();
+    }
+    return left >= n;
+}
+
 void o2n_gate_note_own_thread(const char *name, uint32_t handle)
 {
+    for (uint32_t i = 0; i < O2N_GATE_OWN_MAX && handle; i++) {
+        uint32_t none = 0;
+        /* A thread that is made again keeps its line. */
+        if (g_own_names[i] == name &&
+            __atomic_compare_exchange_n(&g_own_handles[i], &none, handle, false,
+                                        __ATOMIC_ACQ_REL, __ATOMIC_RELAXED)) {
+            return;
+        }
+    }
     uint32_t i = __atomic_fetch_add(&g_own_n, 1, __ATOMIC_ACQ_REL);
     if (i >= O2N_GATE_OWN_MAX || !handle) {
         return;
@@ -731,6 +901,18 @@ static void vcore_forget(void)
     if (e >> 32 == key) {
         __atomic_compare_exchange_n(slot, &e, 0, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED);
     }
+    u64 tid = 0;
+    if (!g_o2n_gfx.fast_options || R_FAILED(svcGetThreadId(&tid, CUR_THREAD_HANDLE))) {
+        return;
+    }
+    o2n_spin_lock(&g_vcore_lock);
+    for (uint32_t i = 0; i < g_vcore_n; i++) {
+        if (g_vcore[i].tid == tid) {
+            __atomic_store_n(&g_vcore[i].core, -1, __ATOMIC_RELAXED);
+            __atomic_store_n(&g_vcore[i].tid, 0, __ATOMIC_RELEASE);
+        }
+    }
+    o2n_spin_unlock(&g_vcore_lock);
 }
 
 static void copy_name(char *dst, size_t dstsz, uint64_t src, size_t max)
@@ -1481,6 +1663,18 @@ static void limited_call(uint32_t n, const uint64_t *args, uint64_t *r)
     if ((uint32_t)r[0] != O2N_COMMIT_RC_LIMIT) {
         return;
     }
+    if (n == 0x08 && g_o2n_gfx.fast_options && o2n_threads_need(1)) {
+        /* Some of the threads were the runtime's spare ones, which it has
+           ended now. */
+        for (int i = 0; i < 8; i++) {
+            r[i] = args[i];
+        }
+        o2n_svc_invoke(r, n);
+        if ((uint32_t)r[0] != O2N_COMMIT_RC_LIMIT) {
+            O2N_INFO("no thread was left for the game: the runtime ended its spare ones");
+            return;
+        }
+    }
     const uint64_t t0 = armGetSystemTick();
     uint64_t *const vain_at = &g_limit_vain_at[n == 0x15];
     const uint64_t vain = __atomic_load_n(vain_at, __ATOMIC_RELAXED);
@@ -1917,12 +2111,41 @@ static void frame_svc_chain(const O2nGateFrame *f, uint64_t game_fp, uint64_t *a
     }
 }
 
+/* The main thread's own: adds one long wait to its origin's sum. */
+static void main_chain_add(const O2nGateFrame *f, uint64_t game_fp, uint64_t ticks)
+{
+    uint64_t at[O2N_FW_DEPTH];
+    frame_svc_chain(f, game_fp, at);
+    for (uint32_t i = 0; i < O2N_CHAINS; i++) {
+        O2nWaitChain *c = &g_o2n_main_chains[i];
+        const uint64_t had = __atomic_load_n(&c->ticks, __ATOMIC_ACQUIRE);
+        bool same = had != 0;
+        for (uint32_t k = 0; same && k < O2N_CHAIN_DEPTH; k++) {
+            same = c->at[k] == at[k];
+        }
+        if (!had) {
+            for (uint32_t k = 0; k < O2N_CHAIN_DEPTH; k++) {
+                c->at[k] = at[k];
+            }
+            c->calls = 0;
+        }
+        if (!had || same) {
+            c->calls++;
+            __atomic_store_n(&c->ticks, had + ticks, __ATOMIC_RELEASE);
+            return;
+        }
+    }
+}
+
 static void frame_svc_time(O2nFrameWaits *w, uint32_t n, uint64_t ticks, uint64_t x0,
                            const O2nGateFrame *f, uint64_t game_fp)
 {
     uint32_t k = o2n_fw_kind(n);
     __atomic_fetch_add(&w->ticks[k], ticks, __ATOMIC_RELAXED);
     __atomic_fetch_add(&w->calls[k], 1, __ATOMIC_RELAXED);
+    if (w == &g_o2n_main_waits && ticks >= 3840) { /* 0.2 ms */
+        main_chain_add(f, game_fp, ticks);
+    }
     if (k == O2N_FW_SLEEP && ticks > __atomic_load_n(&w->sleep_longest, __ATOMIC_ACQUIRE)) {
         frame_svc_chain(f, game_fp, w->sleep_at);
         w->sleep_asked = (int64_t)x0;
@@ -1951,6 +2174,8 @@ void o2n_gate_dispatch(O2nGateFrame *f, uint64_t game_fp)
                                   ? &g_o2n_frame_waits
                               : me == __atomic_load_n(&g_o2n_feed_tls, __ATOMIC_RELAXED)
                                   ? &g_o2n_feed_waits
+                              : me == __atomic_load_n(&g_o2n_main_tls, __ATOMIC_RELAXED)
+                                  ? &g_o2n_main_waits
                                   : NULL;
     const uint64_t t0 = tw ? armGetSystemTick() : 0;
     O2nSchedEv *const se = __atomic_load_n(&g_o2n_sched_on, __ATOMIC_RELAXED)
@@ -2144,9 +2369,13 @@ static void dispatch(O2nGateFrame *f, uint64_t game_fp, const uint64_t *in)
                          "thread cannot starve lower-priority threads on its core",
                          (long)(int64_t)r[0], (unsigned)(YIELD_SLEEP_NS / 1000));
             }
+            __atomic_fetch_add(&g_o2n_gate_sleeps.yields, 1, __ATOMIC_RELAXED);
+            if (main_spin()) {
+                note = "(yield made a short spin)";
+                break;
+            }
             r[0] = YIELD_SLEEP_NS;
             note = "(yield made a short sleep)";
-            __atomic_fetch_add(&g_o2n_gate_sleeps.yields, 1, __ATOMIC_RELAXED);
         } else {
             __atomic_fetch_add(&g_o2n_gate_sleeps.sleeps, 1, __ATOMIC_RELAXED);
             __atomic_fetch_add(&g_o2n_gate_sleeps.sleep_ns, r[0], __ATOMIC_RELAXED);
@@ -2192,6 +2421,18 @@ static void dispatch(O2nGateFrame *f, uint64_t game_fp, const uint64_t *in)
         {
             int32_t sent_core = (int32_t)r[1];
             uint64_t sent_mask = r[2];
+            const uint64_t one = in[2];
+            if (one && !(one & (one - 1))) {
+                int32_t ideal, prio = -1;
+                uint64_t to;
+                svcGetThreadPriority(&prio, (Handle)in[0]);
+                if (spread_place(__atomic_load_n(&g_spread, __ATOMIC_ACQUIRE),
+                                 __builtin_ctzll(one), prio, &ideal, &to)) {
+                    r[1] = (uint32_t)(sent_core = ideal);
+                    r[2] = sent_mask = to;
+                    note = "(placed)";
+                }
+            }
             o2n_svc_invoke(r, 0x0F);
             if ((uint32_t)r[0] == 0) {
                 vcore_set((uint32_t)in[0], in[2]);

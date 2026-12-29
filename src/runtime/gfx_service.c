@@ -359,6 +359,7 @@ static void service_main(void *arg)
 {
     (void)arg;
     for (;;) {
+        __atomic_store_n(&g_o2n_svc_beat, g_o2n_svc_beat + 1u, __ATOMIC_RELAXED);
         /* The idle wake: the stall banner, or the module dump's screen. */
         bool overlay = g_o2n_gfx.nvn_window && (g_o2n_gfx.overlay || o2n_dump_mode());
         uint32_t bell = o2n_gfx_bell();
