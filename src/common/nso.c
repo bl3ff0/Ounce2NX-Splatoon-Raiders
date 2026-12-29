@@ -22,8 +22,11 @@ int o2n_nso_parse(const uint8_t *hdr, size_t hdrlen, uint64_t file_size, O2nNsoH
     }
     o2n_memset(out, 0, sizeof(*out));
     out->flags = o2n_rd32(hdr + 0xC);
-    if (out->flags & ~0x3Fu) {
-        /* Bits above 5 are not part of the documented NSO0 format. */
+    if (out->flags & ~0x7Fu) {
+        /* Bit 6 asks the system's loader (20.0.0 and up) for text that can
+           only be run, not read; the file itself is the same, and the runtime
+           maps the module itself. Bit 7 is another compression than LZ4
+           (22.0.0 and up), which is not known here. */
         return fail(err, errsz, "NSO flags 0x%llx have unknown bits", out->flags, 0);
     }
     uint64_t prev_end = 0;
