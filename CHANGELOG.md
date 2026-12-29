@@ -23,6 +23,12 @@ What each release fixes, adds, improves or removes.
 - `scripts/docker-build.sh`: builds a game's title with Docker only, also meant
   for a Mac (not tried on one yet). See `docs/building.md`.
 
+## 0.1.7.1-splatoon.5 (this fork)
+
+- A game whose program files ask for execute-only memory (NSO flag bit 6, from
+  system version 20.0.0) starts: it stopped at once with "NSO flags 0x7f have
+  unknown bits". The file is read as before; only the check was too strict.
+
 ## 0.1.7.1-splatoon.4 (this fork)
 
 - Splatoon Raiders: the shader pack builds again. Three shaders failed with
