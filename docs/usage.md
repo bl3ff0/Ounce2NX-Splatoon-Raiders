@@ -152,7 +152,7 @@ Then set `pictures = <work dir>/pictures.pack` in `local.ini`.
 ## Frame generation
 
 Frame generation makes extra frames between a game's own. Donkey Kong Bananza
-has it; Splatoon Raiders has it as an experiment, off until you turn it on
+and Pokopia have it; Splatoon Raiders has it as an experiment, off until you turn it on
 ([what to expect](splatoon-raiders.md#experimental-60-frames-per-second-with-frame-generation)).
 It needs a file made from the `Lossless.dll` of your
 own copy of Lossless Scaling 3.2.2 or 3.3 (needs `make shader-tools`):
@@ -191,8 +191,9 @@ python3 -I scripts/o2n_nspinstall.py lan "build/games/<Name>.nsp" --console <con
 USB needs libusb and [access to the console](gui.md#usb). Other installers take
 the same NSP: [The NSP file](gui.md#the-nsp-file).
 
-When only Ounce2NX changed since the last build, a small update is enough. It
-installs over the title on the console:
+When only Ounce2NX changed since the last build, a small update is enough. The
+console can make it itself ([Updating](gui.md#updating)). Or build it here and
+install it over the title:
 
 ```bash
 python3 -I scripts/pack-game.py pack games/<folder> --update   # build/games/<Name> Update.nsp
@@ -230,6 +231,7 @@ Linux: `gio` and gvfs-mtp), or
 | `push-movies <profile>` | the movie pack only |
 | `push-ini <profile>` | the game's `game.ini` only (after a profile change) |
 | `push-settings` | the settings app |
+| `push-keys [<prod.keys>]` | the console keys that updating titles on the console needs |
 | `push-fg-pack <file>` | the frame generation file |
 | `pull-modules <profile>` | the modules the runtime saved |
 | `pull-logs [dir] [--game <profile>]` | the logs, into `private/logs/` by default |
@@ -306,10 +308,11 @@ start.
 | **Game** | the game's own options, its language, version and DLC |
 | **Performance** | console mode, clocks in handheld mode, memory |
 | **Extras** | start screen, status overlay, video recording |
-| **Files** | check the game's files, remove them |
+| **Files** | update the title, check the game's files, remove them |
 | **Advanced** | logs, tools for finding problems, reset all settings |
 
-**System** installs titles, shows the SD card on your computer over USB,
+**System** installs titles, updates Ounce2NX and your installed titles
+([Updating](gui.md#updating)), shows the SD card on your computer over USB,
 refreshes the icons on the home screen and deletes logs.
 
 Back up your save before you switch to an older version of a game: it may not
@@ -351,4 +354,6 @@ python3 -I scripts/sdftp.py pull-logs --game <profile>
 ```
 
 Each game keeps its logs in `games/<folder>/logs/` on the SD card.
-`last.log` is the latest start, `prev.log` the one before.
+`last.log` is the latest start, `prev.log` the one before. After a crash, the
+next start keeps that log as `crash.log`, and it stays there until the next
+crash.
