@@ -129,7 +129,7 @@ static uint64_t *g_skip;    /* one bit per chunk: in a pool or named by an SVC i
 static size_t g_skip_words;
 static uint64_t g_cursor; /* chunk index the next prescan starts at */
 static uint32_t g_busy;
-static uint32_t g_pause_lock;
+uint32_t g_o2n_pause_lock;
 static bool g_ready;
 static u64 g_last_pass, g_last_now;
 static uint64_t g_last_got; /* given back by the supervisor's last pass */
@@ -184,14 +184,14 @@ static struct {
 
 void o2n_pause_lock(void)
 {
-    while (__atomic_exchange_n(&g_pause_lock, 1, __ATOMIC_ACQUIRE)) {
+    while (__atomic_exchange_n(&g_o2n_pause_lock, 1, __ATOMIC_ACQUIRE)) {
         svcSleepThread(1000000);
     }
 }
 
 void o2n_pause_unlock(void)
 {
-    __atomic_store_n(&g_pause_lock, 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_o2n_pause_lock, 0, __ATOMIC_RELEASE);
 }
 
 static uint64_t free_bytes(void)

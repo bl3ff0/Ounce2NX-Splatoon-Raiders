@@ -68,8 +68,16 @@ joined, without sound.
   menu). Since splatoon.3 more unused memory goes to the SD card and more is kept
   free. In two test runs of about 20 and 9 minutes, with the equipment menu, the
   map and seven short trips to islands, it did not happen and at least 150 MiB stayed
-  free. **A session as long as those two has not been repeated yet.** If it
+  free. With Ounce2NX 0.1.8 merged
+  (on the branch, not in a release) 15 short missions in a row on one island
+  (Cratere Farno) took 51 minutes: no black sky, no crash, the last picture like
+  the first, 30 frames per second on average in the first 48 seconds of a
+  mission, with drops around the loading. At the lowest only 26 MiB stayed free,
+  so the margin is small, and other islands were not tried that long. If it
   happens, close the game and start it again.
+- A start can stop while the game loads, before the title: seen twice in about
+  24 starts, then not in 76 checked ones. The cause is not known. Close the game
+  and start it again.
 - Some coloured squares on the floor of one island (Rovine sepolte Pepecacio,
   sublevel 1, in the Italian game).
 - With `video_capture` on, one sound stayed silent in one place (seen once).

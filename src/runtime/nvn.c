@@ -728,18 +728,40 @@ static void ensure_device(void)
     rpc(&c);
 }
 
+/* o2n-local: g_nvn.lock, for game threads. A loading thread that took it and
+   lost its core to a busier one kept every other out, and the busier one could
+   be waiting for just what those were making. */
+uint64_t g_o2n_slots_owner; /* its thread id, for the watchdog's report */
+
+static int32_t slots_lock(void)
+{
+    const int32_t prio = o2n_gfx_hold_boost();
+    o2n_spin_lock(&g_nvn.lock);
+    u64 id = 0;
+    svcGetThreadId(&id, CUR_THREAD_HANDLE);
+    __atomic_store_n(&g_o2n_slots_owner, id, __ATOMIC_RELAXED);
+    return prio;
+}
+
+static void slots_unlock(int32_t prio)
+{
+    __atomic_store_n(&g_o2n_slots_owner, 0, __ATOMIC_RELAXED);
+    o2n_spin_unlock(&g_nvn.lock);
+    o2n_gfx_hold_done(prio);
+}
+
 static uint32_t take_slot(uint32_t *used, size_t stride, uint32_t n)
 {
-    o2n_spin_lock(&g_nvn.lock);
+    int32_t prio = slots_lock();
     for (uint32_t i = 0; i < n; i++) {
         uint32_t *u = (uint32_t *)((uint8_t *)used + i * stride);
         if (!*u) {
             *u = 1;
-            o2n_spin_unlock(&g_nvn.lock);
+            slots_unlock(prio);
             return i + 1;
         }
     }
-    o2n_spin_unlock(&g_nvn.lock);
+    slots_unlock(prio);
     return 0;
 }
 
@@ -762,7 +784,7 @@ static void pool_free_low(uint32_t i)
 static uint32_t take_pool_slot(void)
 {
     uint32_t slot = 0;
-    o2n_spin_lock(&g_nvn.lock);
+    int32_t prio = slots_lock();
     for (uint32_t i = __atomic_exchange_n(&g_pool_free, NVN_MAX_POOLS, __ATOMIC_SEQ_CST);
          i < NVN_MAX_POOLS; i++) {
         if (!__atomic_load_n(&g_nvn.pools[i].used, __ATOMIC_SEQ_CST)) {
@@ -772,7 +794,7 @@ static uint32_t take_pool_slot(void)
             break;
         }
     }
-    o2n_spin_unlock(&g_nvn.lock);
+    slots_unlock(prio);
     return slot;
 }
 
@@ -5975,15 +5997,15 @@ static bool nvnProgramInitialize(NvnProg *p, void *d)
 
 static uint32_t take_prog_slot(void)
 {
-    o2n_spin_lock(&g_nvn.lock);
+    int32_t prio = slots_lock();
     for (uint32_t b = 0; b < NVN_PROG_BLOCKS; b++) {
         NvnProgHost *blk = g_nvn.prog[b];
         if (!blk) {
-            o2n_spin_unlock(&g_nvn.lock);
+            slots_unlock(prio);
             /* A new block of the table: made on the service thread. */
             NvnCall c = {.op = NC_PROG_BLOCK, .a = {b}};
             rpc(&c);
-            o2n_spin_lock(&g_nvn.lock);
+            prio = slots_lock();
             blk = g_nvn.prog[b];
             if (!blk) {
                 break;
@@ -5993,12 +6015,12 @@ static uint32_t take_prog_slot(void)
             if (!blk[i].used) {
                 o2n_memset(&blk[i], 0, sizeof(blk[i]));
                 blk[i].used = 1;
-                o2n_spin_unlock(&g_nvn.lock);
+                slots_unlock(prio);
                 return b * NVN_PROG_BLOCK + i + 1;
             }
         }
     }
-    o2n_spin_unlock(&g_nvn.lock);
+    slots_unlock(prio);
     return 0;
 }
 

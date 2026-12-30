@@ -7242,13 +7242,15 @@ static uint32_t tex_init(NvnCall *c)
             }
         }
         if (blk) {
-            static uint32_t gen; /* under g_nvn.lock */
+            /* o2n-local: only this thread takes and frees texture slots, so
+               it needs no lock. It took g_nvn.lock here: with the holder kept
+               off its core by a thread that waited for this very texture,
+               everything stood until calls gave up after 20 s. */
+            static uint32_t gen;
             NvnTexHost *e = &blk[at % NVN_TEX_BLOCK];
-            o2n_spin_lock(&g_nvn.lock);
             memset(e, 0, sizeof(*e));
             e->used = 1;
             e->gen = ++gen ? gen : ++gen; /* never 0 */
-            o2n_spin_unlock(&g_nvn.lock);
             o2n_slotmap_take(g_tex_map, at);
             slot = at + 1;
         }

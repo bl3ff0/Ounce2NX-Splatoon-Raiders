@@ -654,6 +654,11 @@ void o2n_gfx_unboost(int32_t prio);
 /* caller_priority (o2n/config.h): whether a game thread that waited for the
    service thread gets its own priority back. Boot, before the game. */
 void o2n_gfx_set_caller_priority(bool own);
+/* o2n-local: a game thread about to take a short lock of the runtime's is
+   raised above the game's main thread, so that a busy one cannot keep it off
+   its core with the lock taken; what the first returns goes to the second. */
+int32_t o2n_gfx_hold_boost(void);
+void o2n_gfx_hold_done(int32_t prio);
 
 /* asm (hook_asm.s): the shared entries of unimplemented hooks and NVN
    functions. Both take the index in w17. */

@@ -230,6 +230,25 @@ static void unboost_caller(int32_t prio)
     }
 }
 
+int32_t o2n_gfx_hold_boost(void)
+{
+    s32 prio = -1;
+    const int32_t to = wait_floor();
+    if (R_FAILED(svcGetThreadPriority(&prio, CUR_THREAD_HANDLE)) || prio <= to ||
+        R_FAILED(svcSetThreadPriority(CUR_THREAD_HANDLE, (u32)to))) {
+        return -1;
+    }
+    return prio;
+}
+
+void o2n_gfx_hold_done(int32_t prio)
+{
+    if (prio >= 0) {
+        const int32_t own = o2n_gate_own_priority(NULL);
+        svcSetThreadPriority(CUR_THREAD_HANDLE, (u32)(own >= 0 ? own : prio));
+    }
+}
+
 /* A call that takes longer than this is logged (SLOW_CALL_LINES at most):
    the wait for the mailbox and for the answer, to tell a busy service
    thread from a caller that did not get its core back. */

@@ -5,6 +5,17 @@ What each release fixes, adds, improves or removes.
 ## On the branch, not in a release yet (this fork)
 
 - Ounce2NX 0.1.8 by traumzip is merged; its own notes are below.
+- Every game: a loading thread that holds the runtime's slot lock is raised for
+  as long as it holds it, and the graphics thread makes a texture without that
+  lock. A precaution, not a proven fix: see the known problem below.
+- Known problem, cause not found: a start of Splatoon Raiders can stop while
+  the game loads, before the title (graphics calls give up after 20 seconds,
+  and the game freezes or closes). Seen twice in about 24 starts, the second
+  time with the change above; then not once in 76 starts whose logs were
+  checked. Starting the game again gets past it.
+- When a graphics call waits for more than 3 and then 10 seconds, the log says
+  where the runtime's and the game's threads stand (`watchdog: a graphics call
+  has`). If your game stops while it loads, that part of the log helps.
 - Donkey Kong Bananza: the nine speed-ups of
   [Ounce2NX-Boost](https://github.com/RalphElMurr/Ounce2NX-Boost) 0.1.7.1.2 by
   RalphElMurr ([what they do](docs/bananza-speedups.md)). They need the shader

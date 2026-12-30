@@ -10,7 +10,8 @@
  * runs on the service thread, through o2n_gfx_run.
  *
  * Tables are fixed arrays. A slot is 1-based in the game's record (0 = none)
- * and is taken and freed under g_nvn.lock.
+ * and is taken and freed under g_nvn.lock (a texture's: only on the service
+ * thread, without it).
  */
 
 #include <deko3d.h>

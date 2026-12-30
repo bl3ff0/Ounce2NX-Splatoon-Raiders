@@ -1145,6 +1145,51 @@ static void wd_chain(const char *who, Handle h, char *brief, size_t bsz)
     }
 }
 
+/* o2n-local: a graphics call of the game that has waited over 3 s, and again
+   over 10 s: where every thread of the game and the supervisor are. The stall
+   report cannot say so when the supervisor itself stands still. */
+static void wd_long_call(void)
+{
+    static uint32_t told;
+    const uint64_t left = o2n_gfx_call_left_ns();
+    if (told >= 2 || left > (told ? 10ull : 17ull) * 1000000000ull) {
+        return;
+    }
+    told++;
+    extern uint32_t g_o2n_pause_lock;
+    extern uint64_t g_o2n_slots_owner;
+    O2N_ERR("watchdog: a graphics call has %lu ms left; supervisor: %s, reclaim: %s, round %lu; "
+            "pause lock %u, slot lock held by thread %lu, a map waits %u",
+            (unsigned long)(left / 1000000ull), g_o2n_step, g_o2n_reclaim_step,
+            (unsigned long)g_sup_rounds, g_o2n_pause_lock, (unsigned long)g_o2n_slots_owner,
+            __atomic_load_n(&g_o2n_commit.oom_want, __ATOMIC_RELAXED));
+    char at[112] = "", who[96];
+    uint32_t h[O2N_GATE_MAX_THREADS];
+    const uint32_t n = o2n_gate_threads(h, O2N_GATE_MAX_THREADS);
+    for (uint32_t i = 0; i < n + 2; i++) {
+        const Handle t = i == 0 ? o2n_gfx_service_handle()
+                         : i == 1 ? envGetMainThreadHandle() : (Handle)h[i - 2];
+        if (!t) {
+            continue;
+        }
+        u64 id = 0, mask = 0;
+        s32 prio = -1, core = -1;
+        u64 c0 = 0, c1 = 0;
+        svcGetThreadId(&id, t);
+        svcGetThreadPriority(&prio, t);
+        svcGetThreadCoreMask(&core, &mask, t);
+        svcGetInfo(&c0, InfoType_ThreadTickCount, t, UINT64_MAX);
+        svcSleepThread(2000000);
+        svcGetInfo(&c1, InfoType_ThreadTickCount, t, UINT64_MAX);
+        snprintf(who, sizeof(who), "%s %lu prio %d core %d mask 0x%lx ran %lu us of 2000",
+                 i == 0 ? "graphics service" : i == 1 ? "supervisor" : "game", (unsigned long)id,
+                 (int)prio, (int)core, (unsigned long)mask,
+                 (unsigned long)(armTicksToNs(c1 - c0) / 1000u));
+        wd_chain(who, t, at, sizeof(at));
+        o2n_logfile_pump();
+    }
+}
+
 static void stall_probe_main(void *arg)
 {
     (void)arg;
@@ -1281,6 +1326,7 @@ static void run_wd_main(void *arg)
         uint64_t r = g_sup_rounds;
         still = r == seen ? still + 1 : 0;
         seen = r;
+        wd_long_call();
         if (!hang_told && __atomic_load_n(&g_o2n_hang_ask, __ATOMIC_ACQUIRE)) {
             /* o2n-local: a graphics call of the game timed out (gfx.c). */
             hang_told = true;
