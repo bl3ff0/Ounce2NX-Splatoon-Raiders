@@ -1916,9 +1916,26 @@ uint32_t o2n_zown_back_shared(uint64_t addr)
     return rc;
 }
 
+/* o2n-local: the chunks of idle pools that came back from the SD card once: a
+   scene that comes again needs them again, all in one frame. Those that hardly
+   get smaller stay as they are from then on (own_stays, zram_card.inc). */
+static uint64_t *g_own_was;
+static uint32_t g_own_was_n;
+static bool own_stays(uint64_t idx);
+
+static void own_was_note(uint64_t idx)
+{
+    const uint64_t bit = 1ull << (idx % 64);
+    if (g_own_was && o2n_card_word(o2n_own_word(&g_own, idx)) &&
+        !(__atomic_fetch_or(&g_own_was[idx / 64], bit, __ATOMIC_RELAXED) & bit)) {
+        __atomic_add_fetch(&g_own_was_n, 1, __ATOMIC_RELAXED);
+    }
+}
+
 static uint32_t own_hook_unpack(uint64_t idx)
 {
     u64 t0 = armGetSystemTick();
+    own_was_note(idx);
     uint32_t rc = o2n_own_unpack(&g_own, idx);
     own_back_note(t0);
     return rc;
@@ -2004,7 +2021,8 @@ int o2n_zown_read(uint64_t addr)
         return 0;
     }
     size_t n = o2n_lz4_compress(g_z.buf, O2N_GB_CHUNK, g_z.out + 2,
-                                card_takes_big() ? OWN_CAP_CARD : O2N_OWN_CAP, g_z.tab);
+                                card_takes_big() && !own_stays(idx) ? OWN_CAP_CARD : O2N_OWN_CAP,
+                                g_z.tab);
     g_own_big += n > O2N_OWN_CAP;
     if (!n) {
         g_own_small++;
@@ -2300,6 +2318,7 @@ bool o2n_zown_start(void)
         g_own.loose = NULL;
         return false;
     }
+    g_own_was = calloc(o2n_gb_words(g->size), sizeof(uint64_t)); /* none: as without */
     __atomic_store_n(&g_own.leaf, leaf, __ATOMIC_RELEASE);
     g->unpack = own_hook_unpack;
     g->unpack_drop = own_hook_drop;

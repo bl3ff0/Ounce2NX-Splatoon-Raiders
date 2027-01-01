@@ -13,6 +13,11 @@ What each release fixes, adds, improves or removes.
 - Every game with `zram_card_mib`: while the game asks for memory that was put on
   the SD card, the runtime no longer writes there in between. In five missions, old
   and new in turns, such a request took 1.0 to 1.4 ms instead of 3.8 to 5.0.
+- Every game with `zram_card_mib`: textures that hardly get smaller when packed are no
+  longer put on the SD card again once the game has asked for them back, unless less than
+  100 MiB are free. In Splatoon Raiders a 22 MiB texture was read from the card each time
+  a mission was entered (0.3 to 0.4 s); from the second time on that now takes about
+  0.05 s. Three missions in a row on one island; the first time is as before.
 - Still there: stops of about half a second where scenes change, and now and then a
   longer one when the SD card takes that long for a write already under way.
 

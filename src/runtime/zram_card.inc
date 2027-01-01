@@ -87,6 +87,17 @@ static bool card_load(uint32_t word, uint8_t *dst)
 /* Idle pools: every copy in RAM. */
 #define CARD_TIGHT (200ull << 20)
 static bool g_card_tight; /* less than CARD_TIGHT is free (card_wanted) */
+#define CARD_LOW (100ull << 20)
+static bool g_card_low; /* less than CARD_LOW is free (card_wanted) */
+
+/* A chunk of an idle pool that came back from the card: it is not packed again
+   when it hardly gets smaller, unless memory is short. */
+static bool own_stays(uint64_t idx)
+{
+    return g_own_was && !__atomic_load_n(&g_card_low, __ATOMIC_RELAXED) &&
+           ((__atomic_load_n(&g_own_was[idx / 64], __ATOMIC_RELAXED) >> (idx % 64)) & 1);
+}
+
 static uint64_t card_own_next(uint64_t idx, uint32_t **ref, uint32_t *word)
 {
     const uint64_t n = g_own.g->size >> O2N_GB_SHIFT;
@@ -204,6 +215,7 @@ static bool card_wanted(void)
     svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0);
     svcGetInfo(&total, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
     g_card_tight = used >= total || total - used < CARD_TIGHT;
+    __atomic_store_n(&g_card_low, used >= total || total - used < CARD_LOW, __ATOMIC_RELAXED);
     return !g_card.broken && g_card.written * O2N_CARD_BLOCK < CARD_WRITTEN_MAX &&
            used < total && total - used < CARD_BELOW;
 }
@@ -352,6 +364,7 @@ static bool card_test(void)
              (unsigned long)(g_cs.wait_max / 1000), ok ? "ok" : "FAILED");
     g_own.made = g_own.touched = g_own.back = g_own.dropped = g_own.zero = g_own.refused = 0;
     g_own_back_ns = g_own_back_max = 0;
+    g_own_was_n = 0;
     g_card.moved = g_card.bytes = g_card.raced = g_card.written = g_card.reads = 0;
     g_card.loads = g_card.retries = 0;
     g_cs.write_ns = g_cs.write_max = g_cs.read_ns = g_cs.read_max = 0;
@@ -472,8 +485,10 @@ static void card_log_status(bool final)
         return;
     }
     O2N_INFO("card store: %lu copies made of chunks that hardly get smaller; %u copies in RAM may "
-             "go although the chunk came back once",
-             (unsigned long)g_own_big, g_cs.was_ripe);
+             "go although the chunk came back once; %u chunks of idle pools came back from the card "
+             "(those that hardly get smaller stay as they are while %lu MiB are free)",
+             (unsigned long)g_own_big, g_cs.was_ripe, g_own_was_n,
+             (unsigned long)(CARD_LOW >> 20));
     told = sum;
     uint32_t used = 0;
     for (uint32_t i = 0; i < c->blocks; i++) {
