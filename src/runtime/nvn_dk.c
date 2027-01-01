@@ -30971,6 +30971,9 @@ static void fp_clocks(uint32_t mhz[3])
             clkrstCloseSession(&one);
         }
     }
+    if (mhz[1] > 100) { /* not in a boost: the GPU runs at 77 MHz then */
+        __atomic_store_n(&g_o2n_cpu_mhz, mhz[0], __ATOMIC_RELAXED);
+    }
 }
 
 /* CPU time in the frames of a report (o2n/cpuload.h): each core's busy time

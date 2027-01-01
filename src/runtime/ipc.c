@@ -699,6 +699,10 @@ static const Xarg k_xarg[] = {
 
 static uint32_t g_xarg_logged; /* bit per k_xarg entry */
 static void (*g_boost_hook)(bool on); /* o2n_ipc_set_boost_hook */
+bool g_o2n_load_keep_gpu;              /* set at boot */
+uint32_t g_o2n_cpu_mhz;
+
+#define KEEP_GPU_CPU_MHZ 1500u
 
 /* The Switch 2 audio entry. The Switch 2 SDK opens every audio interface
    through one service, "aud:u" (nn::audio::CreateUserClientSessionByHipc),
@@ -853,20 +857,23 @@ int o2n_ipc_translate(O2nIpcCall *c, void *msg, size_t cap)
         }
         uint8_t *arg = (uint8_t *)msg + (m.payload - (const uint8_t *)msg) + x->offset;
         uint32_t v = o2n_rd32(arg);
-        if (x->iface == O2N_IF_AM_COMMON_STATE && x->cmd == 66 && g_boost_hook) {
-            /* SetCpuBoostMode: 0 off, 2 FastLoad (the Switch 2 SDK sends
-               no other value). */
-            g_boost_hook(v != 0);
+        /* SetCpuBoostMode: 0 off, 2 FastLoad (the Switch 2 SDK sends no other
+           value). */
+        const bool boost = x->iface == O2N_IF_AM_COMMON_STATE && x->cmd == 66;
+        const bool keep = boost && v && g_o2n_load_keep_gpu &&
+                          __atomic_load_n(&g_o2n_cpu_mhz, __ATOMIC_RELAXED) >= KEEP_GPU_CPU_MHZ;
+        if (boost && g_boost_hook) {
+            g_boost_hook(v != 0 && !keep);
         }
         if (v != x->from) {
             continue;
         }
-        o2n_wr32(arg, x->to);
+        o2n_wr32(arg, keep ? 0 : x->to);
         c->arg_changed = true;
         uint32_t bit = 1u << (k & 31);
         if (!(__atomic_fetch_or(&g_xarg_logged, bit, __ATOMIC_RELAXED) & bit)) {
             O2N_INFO("ipc %s %s %u: Switch 2 %s 0x%x sent as Switch 1 0x%x", c->name,
-                     o2n_iface_name(x->iface), x->cmd, x->what, x->from, x->to);
+                     o2n_iface_name(x->iface), x->cmd, x->what, x->from, keep ? 0 : x->to);
         }
     }
     return ret;

@@ -3200,6 +3200,7 @@ int o2n_boot(const O2nConfig *cfg, const O2nGameInfo *gi, const char *game,
     o2n_ipc_set_scratch(o2n_gpu_arena_alloc, ipc_scratch_free);
     o2n_ipc_set_commit(o2n_gate_commit);
     g_o2n_aud_parts = gi->audio_pool_parts; /* o2n-local */
+    g_o2n_load_keep_gpu = gi->load_keep_gpu;
     o2n_ipc_set_clock(uptime_ms);
     o2n_ipc_set_focus_hook(focus_changed);
     o2n_ipc_set_boost_hook(o2n_nvn_cpu_boost);

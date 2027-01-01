@@ -1423,6 +1423,13 @@ bool o2n_game_info_load(O2nGameInfo *gi, const char *path)
             } else if (!gi->mem_bad_line) {
                 gi->mem_bad_line = lineno;
             }
+        } else if (strcmp(key, "load_keep_gpu") == 0) { /* o2n-local */
+            int on = lookup(val, k_onoff, 2);
+            if (on >= 0) {
+                gi->load_keep_gpu = on == 1;
+            } else if (!gi->mem_bad_line) {
+                gi->mem_bad_line = lineno;
+            }
         } else if (strcmp(key, "zram_own_cold") == 0) { /* o2n-local */
             int on = lookup(val, k_onoff, 2);
             if (on >= 0) {

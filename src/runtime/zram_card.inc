@@ -21,6 +21,10 @@
 static uint32_t g_card_was_looks = 5;
 #define CARD_IDLE_NS (250ll * 1000000ll)
 #define CARD_REST_MAX_NS (40ll * 1000000ll)
+/* No block is written until nobody has asked for a copy for this long (0: no
+   wait), except while a thread waits for memory: a game that loads asks for one
+   copy after the other, and a write in between held each of them up. */
+static uint64_t g_card_quiet_ns = 100000000ull;
 
 static struct {
     Thread t;
@@ -248,13 +252,20 @@ static bool card_move(void)
 static void card_main(void *arg)
 {
     (void)arg;
+    u64 asked = 0; /* when the last copy was given */
     for (;;) {
         const uint32_t bell = __atomic_load_n(&g_cs.bell, __ATOMIC_ACQUIRE);
         if (o2n_card_serve(&g_card)) {
+            asked = armGetSystemTick();
             continue;
         }
         int64_t rest = CARD_IDLE_NS;
-        if (card_wanted()) {
+        const bool quiet = armTicksToNs(armGetSystemTick() - asked) >= g_card_quiet_ns ||
+                           __atomic_load_n(&g_cs.test, __ATOMIC_ACQUIRE) ||
+                           __atomic_load_n(&g_o2n_commit.oom_want, __ATOMIC_RELAXED);
+        if (!quiet) {
+            rest = (int64_t)g_card_quiet_ns;
+        } else if (card_wanted()) {
             const uint64_t w0 = g_cs.write_ns;
             if (card_move()) {
                 /* As long as the write took, for the game's own reads; at once

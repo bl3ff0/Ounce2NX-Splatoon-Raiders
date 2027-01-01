@@ -823,7 +823,7 @@ MEMORY_KEYS = ("memory", "lazy_heap_mib", "lazy_chunk_kib", "lazy_alias", "lazy_
                "zram_card_mib", "zram_hot_backoff", "zram_parallel", "gpu_map_headroom_mib",
                "ram_compression", "reclaim_urgent_below_mib", "memory_wait_wake", "gpu_map_quick",
                "gpu_map_first",
-               "shader_prefetch_mib", "reclaim_below_mib", "audio_pool_parts", "texture_extra_mib",
+               "shader_prefetch_mib", "reclaim_below_mib", "audio_pool_parts", "load_keep_gpu", "texture_extra_mib",
                "scene_taa", "scene_lod_sharper", "scene_aniso", "dyn_ctl")
 PACK_NAME = "shaders.pack"  # O2N_PACK_NAME in include/o2n/nvn_pack.h
 PACK_PART_FMT = "shaders.%d.pack"  # O2N_PACK_PART_FMT

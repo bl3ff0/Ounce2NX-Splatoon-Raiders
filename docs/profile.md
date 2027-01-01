@@ -101,6 +101,7 @@ sets them; `games/splatoon-raiders` uses them:
 | `zram_card_mib = <0..1024>` | compressed copies nothing has asked for go on to a file of this size in the game's folder on the SD card (default `0`, none) |
 | `reclaim_below_mib = <128..512>` | memory is taken back and compressed only while less than this is free (default `512`) |
 | `audio_pool_parts = on \| off` | a large audio memory pool is attached to the audio DSP in parts of 8 MiB as the game fills it, so the rest takes no memory |
+| `load_keep_gpu = on \| off` | the CPU boost the game asks for while it loads is not passed on if a clock tool holds the CPU at 1500 MHz or more: the boost also lowers the GPU to 77 MHz, and loading screens drop to 18 fps |
 | `menu_memory = <offset> <size>` | this part of the lazy heap lies in memory the console keeps for its menus; GPU or audio memory only, whole pages |
 | `texture_extra_mib = off \| <0..256>` | with `texture_size = 256`, sharper textures: `0` only the levels that would give no memory back, more: also up to this many MiB |
 | `scene_lod_sharper = <0..200>`, `scene_aniso = <1..16>` | the game's material textures read sharper by this many hundredths of a level, and with at least this much anisotropic filtering |

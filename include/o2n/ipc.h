@@ -122,6 +122,11 @@ typedef struct {
    fills it (game.ini audio_pool_parts). */
 extern bool g_o2n_aud_parts;
 
+/* o2n-local: game.ini load_keep_gpu, and the CPU's clock in MHz when it was last
+   read outside a boost (nvn_dk.c fp_clocks; 0: unknown). */
+extern bool g_o2n_load_keep_gpu;
+extern uint32_t g_o2n_cpu_mhz;
+
 
 void o2n_ipc_reset(void);
 void o2n_ipc_name_handle(uint32_t handle, const char *name);

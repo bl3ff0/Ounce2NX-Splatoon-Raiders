@@ -2,6 +2,20 @@
 
 What each release fixes, adds, improves or removes.
 
+## After 0.1.8-splatoon.6 (this fork)
+
+- Splatoon Raiders: loading screens run at 30 frames per second instead of 18 when
+  a clock tool holds the CPU at 1500 MHz or more, and the game starts sooner (the
+  first 1800 frames took 62 seconds instead of 77 to 79). While it loads, the game
+  asks for a CPU boost that also lowers the GPU of a Switch 1 to 77 MHz; with such
+  clocks it is not passed on any more (`load_keep_gpu`). Without a clock tool
+  nothing changes.
+- Every game with `zram_card_mib`: while the game asks for memory that was put on
+  the SD card, the runtime no longer writes there in between. In five missions, old
+  and new in turns, such a request took 1.0 to 1.4 ms instead of 3.8 to 5.0.
+- Still there: stops of about half a second where scenes change, and now and then a
+  longer one when the SD card takes that long for a write already under way.
+
 ## 0.1.8-splatoon.6 (this fork)
 
 - Splatoon Raiders: the profile names the game's version (1.1.0). Without it the

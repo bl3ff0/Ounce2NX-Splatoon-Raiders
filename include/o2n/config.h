@@ -534,6 +534,11 @@ typedef struct {
        memory pool is attached to the audio DSP in parts of 8 MiB, as the game
        fills it, so the rest takes no memory. */
     bool audio_pool_parts;
+    /* o2n-local: load_keep_gpu = on | off (default off): the CPU boost the game
+       asks for while it loads is not passed on when a clock tool already holds
+       the CPU at 1500 MHz or more, for the system's boost also lowers the GPU to
+       77 MHz. */
+    bool load_keep_gpu;
     /* o2n-local: menu_memory = OFFSET SIZE (up to O2N_LEND_MAX lines, whole
        pages): this part of the lazy heap lies in memory the console keeps
        for its menus (o2n/lend.h). GPU or audio memory only. */
