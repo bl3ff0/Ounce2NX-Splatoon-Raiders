@@ -145,6 +145,14 @@
       "id": "0bfd8c822b1b6fa1",
       "what": "with O2N_UAM_FAST=1 in the environment (tools/shaders/fast: a game's fast shader pack) small branches become straight code, and the instructions are put in an order made for the GPU's waits and register banks. Without it the modules are the same",
       "rule": []
+    },
+    {
+      "id": "e1eaedef0aa7ae87",
+      "what": "the changes of 0.1.8 and those of this fork in one patch. The two versions before this one were made without 407ef420edc1383b and 32fdbbd58718aa1e, so this one has their rules",
+      "rule": [
+        {"glsl": "imageAtomic"},
+        {"glsl": "image\\w+\\(uvec2\\("}
+      ]
     }
   ]
 }
