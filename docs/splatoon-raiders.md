@@ -72,15 +72,15 @@ joined, without sound.
   free. In two test runs of about 20 and 9 minutes, with the equipment menu, the
   map and seven short trips to islands, it did not happen and at least 150 MiB stayed
   free. With Ounce2NX 0.1.8 merged
-  (on the branch, not in a release) 15 short missions in a row on one island
+  (the code of 0.1.8-splatoon.6, in an earlier build) 15 short missions in a row on one island
   (Cratere Farno) took 51 minutes: no black sky, no crash, the last picture like
   the first, 30 frames per second on average in the first 48 seconds of a
   mission, with drops around the loading. At the lowest only 26 MiB stayed free,
   so the margin is small, and other islands were not tried that long. If it
   happens, close the game and start it again.
 - A start can stop while the game loads, before the title: seen twice in about
-  24 starts, then not in 76 checked ones. The probable cause is corrected on the
-  branch (waiting threads kept every core busy while a file was read), but that is
+  24 starts, then not in 76 checked ones. The probable cause is corrected in
+  0.1.8-splatoon.6 (waiting threads kept every core busy while a file was read), but that is
   not proven. If it happens, close the game and start it again.
 - Some coloured squares on the floor of one island (Rovine sepolte Pepecacio,
   sublevel 1, in the Italian game).

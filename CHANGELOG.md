@@ -2,7 +2,7 @@
 
 What each release fixes, adds, improves or removes.
 
-## On the branch, not in a release yet (this fork)
+## 0.1.8-splatoon.6 (this fork)
 
 - Ounce2NX 0.1.8 by traumzip is merged; its own notes are below.
 - Every game: a loading thread that holds the runtime's slot lock is raised for
@@ -43,9 +43,8 @@ What each release fixes, adds, improves or removes.
   turns of 8 frames, reordered shaders only: about 10% less GPU time on the title
   screen (25.3 to 22.6 ms), but only about 0.5% on the ship's deck (25.6 to
   25.5 ms). The picture looks the same and it holds 30 pictures per second in
-  both places. Tried on the title screen, the deck and, with 0.1.8
-  merged, about a minute of one mission (Cratere Farno, 29.7 to 30 pictures per
-  second). **No whole mission and no long session yet.**
+  both places. With 0.1.8 merged, whole missions on three islands and one session
+  of 51 minutes were played: [how it runs](docs/splatoon-raiders.md).
 - Splatoon Raiders: frame generation to 60 pictures per second can be turned on
   in the settings. **Experimental, off by default**: it runs, but the picture is
   very blurry in motion. See `docs/splatoon-raiders.md`.

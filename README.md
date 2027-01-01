@@ -26,7 +26,7 @@ game's shaders for its GPU.
 > [!NOTE]
 > **This is an unofficial fork** of
 > [traumzip/Ounce2NX](https://github.com/traumzip/Ounce2NX), based on its
-> version 0.1.7.1. It adds **Splatoon Raiders** and what the runtime needed for
+> version 0.1.8. It adds **Splatoon Raiders** and what the runtime needed for
 > it. For the other games, use the original project. Report problems with
 > Splatoon Raiders [here](https://github.com/bl3ff0/Ounce2NX-Splatoon-Raiders/issues), not there.
 
