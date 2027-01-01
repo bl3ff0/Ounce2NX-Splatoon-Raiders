@@ -4,6 +4,8 @@ What each release fixes, adds, improves or removes.
 
 ## 0.1.8-splatoon.6 (this fork)
 
+- Splatoon Raiders: the profile names the game's version (1.1.0). Without it the
+  settings app did not build since 0.1.8 was merged.
 - Ounce2NX 0.1.8 by traumzip is merged; its own notes are below.
 - Every game: a loading thread that holds the runtime's slot lock is raised for
   as long as it holds it, and the graphics thread makes a texture without that
