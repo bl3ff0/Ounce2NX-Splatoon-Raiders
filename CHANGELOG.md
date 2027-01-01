@@ -2,7 +2,7 @@
 
 What each release fixes, adds, improves or removes.
 
-## After 0.1.8-splatoon.6 (this fork)
+## 0.1.8-splatoon.7 (this fork)
 
 - Splatoon Raiders: loading screens run at 30 frames per second instead of 18 when
   a clock tool holds the CPU at 1500 MHz or more, and the game starts sooner (the
