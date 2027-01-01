@@ -25,7 +25,7 @@ not every console runs them, and you use them at your own risk. Stock clocks
 and the first Switch (Erista) are not tested.
 
 Much less is enough with the newest code: 1581 / 1152 / 2133 is recommended now,
-and 1581 / 921 / 1866 was the lowest that held 30 on the one island tried.
+and 1581 / 921 / 1866 was the lowest that held 30 on the one island tried with it.
 
 The full settings, voltages included:
 [splatoon-raiders-hardware.md](splatoon-raiders-hardware.md).

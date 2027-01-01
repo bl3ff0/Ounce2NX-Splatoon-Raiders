@@ -127,8 +127,12 @@ one island (Cratere Farno). "In the mission" leaves out the loading and the firs
 - The RAM matters most: at the console's own 1600 MHz no row held 30.
 - A faster GPU buys a sharper picture, not more frames.
 - The route and the fights were not the same each time, so small differences say
-  nothing. Other islands, the heaviest ones included, and long sessions were not
-  tried at the lower clocks.
+  nothing. Long sessions were not tried at the lower clocks.
+- Two more zones at the recommended clocks, on 1 January 2027, one mission each:
+  Scogliere Salsoia (Salmonid level 19, many enemies, **on battery**) 28.6 to 30 fps
+  after the first 40 seconds, which ran at 28.3 to 29.3; Scogliere Salampicca 29.5 to
+  30 fps, but without a fight. At most 40 C, no errors in the log. At the lower clocks
+  only Cratere Farno was tried.
 - On battery Horizon OC holds the GPU at 768 MHz unless `uncapped_clocks=1` is set.
 - Newer versions of Horizon OC keep a game's profile in
   `/config/horizon-oc/profiles/<title ID>.ini`, section `[values]`, with the same
