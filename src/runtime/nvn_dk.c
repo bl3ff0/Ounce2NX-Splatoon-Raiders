@@ -31,6 +31,7 @@
 
 #include "nvn_priv.h"
 #include "oc_shaders.h"
+#include "o2n/yield.h"
 #include "o2n/leaf.h"
 #include "o2n/occl.h"
 #include "o2n/rpace.h"
@@ -13042,7 +13043,12 @@ void o2n_nvn_set_barrier_l2(uint32_t mode)
  * Followed are the textures in the parts of the pools that have held targets
  * (NvnTexHost rt), by their memory. tb_d: those drawn since the last wait by
  * the passes before the one bound; tb_r: those read since then and bound no
- * more. */
+ * more.
+ *
+ * o2n-local: a pass whose draws can write nothing (draw_writes: Splatoon
+ * Raiders counts its ink in some 280 of them a frame) leaves nothing to wait
+ * for. What it read may be written later, so one wait goes before the next
+ * write, dispatch or copy instead (rt_owed). */
 #define TB_IMAGE 32u /* images' places in tb_mask and tb_tex */
 static uint32_t g_tb_gen; /* goes up when more textures are followed */
 
@@ -13062,7 +13068,7 @@ static inline uint32_t handle_tex(bool image, uint64_t handle)
 /* The GPU waits here for all draws before and empties the texture cache. */
 static inline void tb_next(NvnReplayState *rs)
 {
-    rs->tb_left = rs->tb_full = rs->tb_nd = rs->tb_nr = 0;
+    rs->tb_left = rs->tb_full = rs->tb_nd = rs->tb_nr = rs->rt_owed = rs->rt_quiet = 0;
 }
 
 static void tb_wait(NvnQueueHost *q)
@@ -13156,7 +13162,7 @@ static void tb_bind(NvnQueueHost *q, uint32_t stage, uint32_t at, uint32_t tex)
         if (rs->tb_tex[stage][at] == tex) {
             return;
         }
-        if (stage != NVN_STAGE_COMPUTE && (rs->rt_written || rs->tb_left)) {
+        if (stage != NVN_STAGE_COMPUTE && (rs->rt_written || rs->rt_quiet || rs->tb_left)) {
             tb_note(rs, rs->tb_r, &rs->tb_nr, rs->tb_tex[stage][at]);
         }
         rs->tb_mask[stage] &= ~bit;
@@ -13177,6 +13183,9 @@ static void tb_dispatch(NvnQueueHost *q)
 {
     NvnReplayState *rs = &q->rs;
     const uint32_t s = NVN_STAGE_COMPUTE;
+    if (rs->rt_owed || rs->rt_quiet) {
+        tb_wait(q); /* it may write what passes that wrote nothing read */
+    }
     for (uint64_t b = rs->tb_left ? rs->tb_mask[s] : 0; b; b &= b - 1) {
         if (rs->tb_full || tb_in(rs->tb_d, rs->tb_nd, rs->tb_tex[s][__builtin_ctzll(b)], false)) {
             tb_wait(q);
@@ -13234,6 +13243,11 @@ static void tb_targets(NvnQueueHost *q, const RecRenderTargets *r)
         due = rs->tb_full || (t && (tb_in(rs->tb_d, rs->tb_nd, t, true) ||
                                     tb_in(rs->tb_r, rs->tb_nr, t, false) || tb_bound(rs, t)));
     }
+    if (!drew && rs->rt_quiet) {
+        g_tb_spared++;
+        rs->rt_owed = 1; /* the next write waits for all before it */
+        rs->tb_nr = 0;
+    }
     if (!any) {
         return;
     }
@@ -13247,7 +13261,7 @@ static void tb_targets(NvnQueueHost *q, const RecRenderTargets *r)
 /* A copy, a clear or a resolve of textures outside the 3D pipeline follows. */
 static inline void tb_copy(NvnQueueHost *q)
 {
-    if (q->rs.tb_left && tb_on()) {
+    if ((q->rs.tb_left || q->rs.rt_owed || q->rs.rt_quiet) && tb_on()) {
         tb_wait(q);
     }
 }
@@ -19680,9 +19694,7 @@ static bool draw_writes(const NvnReplayState *rs)
 static inline __attribute__((always_inline)) void rt_write(NvnQueueHost *q)
 {
     if (__builtin_expect(q->rs.rt_owed, 0)) {
-        q->rs.rt_owed = 0;
-        dkCmdBufBarrier(q->cb, DkBarrier_Fragments, DkInvalidateFlags_Image);
-        g_tb_added++;
+        tb_wait(q); /* clears rt_owed */
     }
     q->rs.rt_written = 1;
 }
@@ -19690,9 +19702,7 @@ static inline __attribute__((always_inline)) void rt_write(NvnQueueHost *q)
 /* A draw of the game's: the targets bound now are written, or not. */
 static inline __attribute__((always_inline)) void draw_mark(NvnQueueHost *q)
 {
-    if (tb_on()) {
-        q->rs.rt_written = 1; /* fast_lists follows what each pass read as well (tb_targets) */
-    } else if (!q->rs.rt_written) {
+    if (!q->rs.rt_written) {
         if (draw_writes(&q->rs)) {
             rt_write(q);
         } else {
@@ -31242,6 +31252,15 @@ static void fp_cpu_log(uint64_t n)
                      ? "; yield_sleep now spinning"
                      : "; yield_sleep now always",
                  D10(ds * 10 / n), D10(each_us10));
+        extern uint64_t g_o2n_long_yields; /* o2n-local (gate.c) */
+        static uint64_t long_was;
+        const uint64_t long_now = __atomic_load_n(&g_o2n_long_yields, __ATOMIC_RELAXED);
+        if (long_now != long_was) {
+            O2N_INFO("frame pacing:   %lu yields of threads that only waited for over %u ms slept "
+                     "%u us each", (unsigned long)(long_now - long_was),
+                     (unsigned)(O2N_YIELD_LONG_NS / 1000000), (unsigned)(O2N_YIELD_LONG_SLEEP_NS / 1000));
+            long_was = long_now;
+        }
         const uint64_t dsp = sp.sleeps - sp_was.sleeps, dlong = sp.lasted - sp_was.lasted;
         if (dsp || sp.held != sp_was.held) {
             char last[160] = "";

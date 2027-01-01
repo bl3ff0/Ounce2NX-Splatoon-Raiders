@@ -24,6 +24,9 @@ These clocks are past the console's own limits. They cost battery and heat,
 not every console runs them, and you use them at your own risk. Stock clocks
 and the first Switch (Erista) are not tested.
 
+Much less is enough with the newest code: 1581 / 1152 / 2133 is recommended now,
+and 1581 / 921 / 1866 was the lowest that held 30 on the one island tried.
+
 The full settings, voltages included:
 [splatoon-raiders-hardware.md](splatoon-raiders-hardware.md).
 
@@ -76,8 +79,9 @@ joined, without sound.
   so the margin is small, and other islands were not tried that long. If it
   happens, close the game and start it again.
 - A start can stop while the game loads, before the title: seen twice in about
-  24 starts, then not in 76 checked ones. The cause is not known. Close the game
-  and start it again.
+  24 starts, then not in 76 checked ones. The probable cause is corrected on the
+  branch (waiting threads kept every core busy while a file was read), but that is
+  not proven. If it happens, close the game and start it again.
 - Some coloured squares on the floor of one island (Rovine sepolte Pepecacio,
   sublevel 1, in the Italian game).
 - With `video_capture` on, one sound stayed silent in one place (seen once).

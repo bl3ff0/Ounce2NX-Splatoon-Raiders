@@ -1,5 +1,6 @@
 /* o2n-local: see o2n/hush.h. */
 
+#include "o2n/gate.h"
 #include "o2n/hush.h"
 
 #include <switch.h>
@@ -171,6 +172,16 @@ void o2n_unhush(void)
         back = g_prio;
     }
     __atomic_store_n(&g_lock, 0, __ATOMIC_RELEASE);
+    /* o2n-local: svcGetThreadPriority answers the priority a thread runs at. One that
+       holds a mutex a higher thread waits for runs at that thread's, and putting it
+       back made it the thread's own for good: a worker of the game then kept its core
+       from the main thread for as long as it had work. More than the two steps the
+       runtime itself raises a thread by (gate.c, gfx.c) is such a one. */
+    const int32_t own = back ? o2n_gate_own_priority(NULL) : -1;
+    if (own >= 0 && back < own - 2 && back != g_o2n_gate.main_prio - 1) {
+        back = own;
+        __atomic_fetch_add(&g_o2n_hush_stat.lent, 1, __ATOMIC_RELAXED);
+    }
     if (back) {
         svcSetThreadPriority(CUR_THREAD_HANDLE, (u32)back);
     }

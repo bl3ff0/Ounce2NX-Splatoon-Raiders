@@ -46,6 +46,8 @@ O2nGateSleeps g_o2n_gate_sleeps;
 uint32_t g_o2n_yield_mode;
 bool g_o2n_yield_spinning;
 static O2nYielder g_yielders[O2N_YIELD_PLACES];
+static O2nYielder g_long_yielders[O2N_YIELD_PLACES]; /* o2n-local: o2n_yield_long */
+uint64_t g_o2n_long_yields;
 
 #define STATE_CODE 0x03
 #define STATE_CODE_DATA 0x04
@@ -2490,6 +2492,32 @@ static void yield_spinning(uint64_t *r)
     o2n_yield_done(y, armGetSystemTick(), sleeps);
 }
 
+/* o2n-local: the thread's place among those that may only yield for long
+   (o2n/yield.h), and whether this yield (r[0] is 0, -1 or -2) was one of a long
+   wait: then it slept. *y is for o2n_yield_done after any other. */
+static bool yield_long(uint64_t *r, O2nYielder **y)
+{
+    static bool told;
+    const O2nYieldTimes t = {0, 0, armNsToTicks(O2N_YIELD_STALE_NS)};
+    const uint64_t now = armGetSystemTick();
+    *y = o2n_yield_place(g_long_yielders, &t, tls_base(), now);
+    if (!o2n_yield_long(*y, armNsToTicks(O2N_YIELD_LONG_WORK_NS), armNsToTicks(O2N_YIELD_LONG_NS),
+                        now)) {
+        return false;
+    }
+    if (!__atomic_exchange_n(&told, true, __ATOMIC_RELAXED)) {
+        O2N_INFO("game yields: a thread did nothing else for %u ms: such threads sleep %u us a "
+                 "yield until they get on, so the console's services keep their core",
+                 (unsigned)(O2N_YIELD_LONG_NS / 1000000), (unsigned)(O2N_YIELD_LONG_SLEEP_NS / 1000));
+    }
+    __atomic_fetch_add(&g_o2n_long_yields, 1, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&g_o2n_gate_sleeps.slept, 1, __ATOMIC_RELAXED);
+    r[0] = O2N_YIELD_LONG_SLEEP_NS;
+    o2n_svc_invoke(r, 0x0B);
+    o2n_yield_done(*y, armGetSystemTick(), false);
+    return true;
+}
+
 /* SleepThread (r[0] ns) of the presenting thread right after such a read:
    made in O2N_EVENT_SLEEP_STEP_NS steps, until the word changes or the time
    asked for has passed. False: not such a sleep, nothing done. */
@@ -2714,17 +2742,23 @@ static void dispatch(O2nGateFrame *f, uint64_t game_fp, const uint64_t *in)
                  (unsigned long)tid);
         break;
     }
-    case 0x0B: /* SleepThread */
+    case 0x0B: { /* SleepThread */
         /* 0, -1 and -2 are yields, which hand the core only to threads of
            the same priority. The game spins on locks with yields (its
            nn::os::YieldThread), sized for more cores than the three a
            Switch 1 application has: a spinning thread can starve a
            lower-priority lock holder on its core for good. A short sleep
            lets every thread on the core run. */
+        O2nYielder *ly = NULL;
         if ((int64_t)r[0] <= 0) {
             __atomic_fetch_add(&g_o2n_gate_sleeps.yields, 1, __ATOMIC_RELAXED);
+            if (yield_long(r, &ly)) {
+                note = "(yield of a long wait made a sleep)";
+                break;
+            }
             if (__atomic_load_n(&g_o2n_yield_spinning, __ATOMIC_RELAXED)) {
                 yield_spinning(r);
+                o2n_yield_done(ly, armGetSystemTick(), false);
                 break;
             }
             if (__atomic_exchange_n(&g_yield_told, true, __ATOMIC_RELAXED) == false) {
@@ -2732,9 +2766,9 @@ static void dispatch(O2nGateFrame *f, uint64_t game_fp, const uint64_t *in)
                          "thread cannot starve lower-priority threads on its core",
                          (long)(int64_t)r[0], (unsigned)(YIELD_SLEEP_NS / 1000));
             }
-            __atomic_fetch_add(&g_o2n_gate_sleeps.yields, 1, __ATOMIC_RELAXED);
             if (main_spin()) {
                 note = "(yield made a short spin)";
+                o2n_yield_done(ly, armGetSystemTick(), false);
                 break;
             }
             r[0] = YIELD_SLEEP_NS;
@@ -2747,7 +2781,9 @@ static void dispatch(O2nGateFrame *f, uint64_t game_fp, const uint64_t *in)
         if (!event_sleep(r)) {
             o2n_svc_invoke(r, 0x0B);
         }
+        o2n_yield_done(ly, armGetSystemTick(), false);
         break;
+    }
     case 0x0C: /* GetThreadPriority */
     case 0x0E: /* GetThreadCoreMask */
         o2n_svc_invoke(r, n);

@@ -36,6 +36,17 @@ typedef struct {
     uint64_t work, awake, stale; /* times in ticks */
 } O2nYieldTimes;
 
+/* o2n-local: a thread that has done nothing but yield for O2N_YIELD_LONG_NS
+   waits for something slow, a file mostly. Short sleeps in a row still keep
+   a core busy (each costs a wake-up): two such threads on each of the four
+   cores fill them all, and on core 3 (fourth_core) that keeps the console's
+   own services from their work, the file those threads wait for included. From
+   then on each of its yields sleeps O2N_YIELD_LONG_SLEEP_NS, until the
+   thread does O2N_YIELD_LONG_WORK_NS of something else. */
+#define O2N_YIELD_LONG_NS 100000000ull
+#define O2N_YIELD_LONG_WORK_NS 100000ull
+#define O2N_YIELD_LONG_SLEEP_NS 500000ull
+
 /* The yielding threads' places, found by their TLS address. A place is
    another thread's once its owner has not yielded for O2N_YIELD_STALE_NS. */
 #define O2N_YIELD_PLACES 256u /* a power of two */
@@ -69,6 +80,19 @@ static inline O2nYielder *o2n_yield_place(O2nYielder *places, const O2nYieldTime
         }
     }
     return NULL;
+}
+
+/* Whether a thread has only yielded for long (above); y->slept is here when
+   that began. Times in ticks. */
+static inline bool o2n_yield_long(O2nYielder *y, uint64_t work, uint64_t len, uint64_t now)
+{
+    if (!y) {
+        return false;
+    }
+    if (now - y->last >= work) {
+        y->slept = now;
+    }
+    return now - y->slept >= len;
 }
 
 /* Whether the yield that thread makes at now is to be a sleep. */

@@ -106,10 +106,37 @@ video_capture = off
 It takes 96 MiB of memory away from the game. With SysDVR running, one spot in
 the camp was drawn at 522 lines, and at 540 to 558 without it.
 
+## Recommended clocks, and the lowest that hold 30
+
+Measured on 31 December 2026 and 1 January 2027 with the code of this branch,
+Horizon OC with governor `257`, plugged in, one to three missions for each row on
+one island (Cratere Farno). "In the mission" leaves out the loading and the first
+40 seconds or so, which stay at 25 to 29 at any of these clocks.
+
+| CPU / GPU / RAM (MHz) | In the mission | Scene |
+|---|---|---|
+| 1785 / 1152 / 2133 | 28.4 to 30 fps | not compared in the same way |
+| **1581 / 1152 / 2133, recommended** | 29.3 to 30 fps | sharpest, mostly 610 to 650 lines |
+| 1581 / 921 / 2133 | 29.3 to 30 fps | mostly 570 to 600 lines |
+| 1581 / 921 / 1996 | 29.6 to 30 fps | mostly 520 to 580 lines |
+| **1581 / 921 / 1866, the lowest that held** | 29.1 to 30 fps | mostly 490 to 540 lines |
+| 1581 / 921 or 1152 / 1600 | 27.5 to 30 fps | mostly 490 to 560 lines |
+| 1428 / 921 or 1152 / 1996 or 2133 | 28.1 to 30 fps | |
+| 1224 / 1152 / 2133 | 26.5 to 28.5 fps | |
+
+- The RAM matters most: at the console's own 1600 MHz no row held 30.
+- A faster GPU buys a sharper picture, not more frames.
+- The route and the fights were not the same each time, so small differences say
+  nothing. Other islands, the heaviest ones included, and long sessions were not
+  tried at the lower clocks.
+- On battery Horizon OC holds the GPU at 768 MHz unless `uncapped_clocks=1` is set.
+- Newer versions of Horizon OC keep a game's profile in
+  `/config/horizon-oc/profiles/<title ID>.ini`, section `[values]`, with the same
+  keys as above.
+
 ## With less than this
 
-Not tested in this version. The scene's size follows what the GPU manages, so
-a slower GPU should first cost resolution and then frames; a slower CPU costs
-frames on the large islands. Reports from other consoles are welcome in the
+See the table above for RAM at 1600 MHz. The console's normal CPU and GPU clocks
+for games are lower still and were not tried. Reports from other consoles are welcome in the
 [issues](https://github.com/bl3ff0/Ounce2NX-Splatoon-Raiders/issues): write the model, the clocks,
 the island and the frame rate.

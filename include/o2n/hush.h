@@ -32,6 +32,7 @@ typedef struct {
     uint64_t n, missed, again; /* times, those not all cores waited, tries made again */
     uint64_t ns, longest;      /* held */
     uint64_t out[4];           /* tries a core did not come in for, by core */
+    uint64_t lent;             /* times the caller ran at a priority it had only inherited */
 } O2nHushStat;
 extern O2nHushStat g_o2n_hush_stat;
 

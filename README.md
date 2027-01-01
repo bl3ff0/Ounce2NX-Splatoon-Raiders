@@ -50,7 +50,9 @@ game's shaders for its GPU.
 | **Not tested** | stock clocks, the first Switch (Erista), docked mode, online play, the whole story |
 
 > [!IMPORTANT]
-> These results need overclocking: CPU 2295 MHz, GPU 1267 MHz, RAM 2133 MHz.
+> These results need overclocking. Recommended now: CPU 1581 MHz, GPU 1152 MHz,
+> RAM 2133 MHz. The lowest that held 30 in our missions: 1581 / 921 / 1866, less sharp.
+> The older figures were measured at 2295 / 1267 / 2133.
 > The exact settings and the risks are in
 > [Hardware and overclock](docs/splatoon-raiders-hardware.md). Long sessions
 > can still run out of memory: see the

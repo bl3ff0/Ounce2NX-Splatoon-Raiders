@@ -366,6 +366,7 @@ void o2n_splash_free(O2nSplash *s)
 {
     mask_free(&s->hint);
     mask_free(&s->line2);
+    mask_free(&s->credit);
     for (int i = 0; i < 2; i++) {
         mask_free(&s->mark[i]);
     }
@@ -440,6 +441,13 @@ static int build(O2nSplash *s, const O2nSplashSetup *in, bool tt)
     }
     bake_gamma(&s->line2);
     place_centred(&s->line2, base, HINT_BASELINE + (tt ? LINE2_GAP : 40));
+
+    if (!make_line(&s->credit, &line2, O2N_SPLASH_CREDIT, 0.0f, NULL, &base, 0.0f)) {
+        return -1;
+    }
+    bake_gamma(&s->credit);
+    s->credit.x = LOGO_RIGHT - PAD;
+    s->credit.y = O2N_SPLASH_H - LOGO_BOTTOM - base;
 
     /* "Ounce2NX": each letter its own mask, so that each can jump. */
     static Item it[MAX_ITEMS];
@@ -599,6 +607,7 @@ void o2n_splash_draw(const O2nSplash *s, double t, uint32_t *px, uint32_t stride
         blend(px, stride, &s->mark[i], rise, ACCENT_R, ACCENT_G, ACCENT_B, op);
     }
     blend(px, stride, &s->line2, rise, TEXT_R, TEXT_G, TEXT_B, op * LINE2_ALPHA);
+    blend(px, stride, &s->credit, 0.0f, ACCENT_R, ACCENT_G, ACCENT_B, op);
     for (int i = 0; i < O2N_SPLASH_LETTERS; i++) {
         float l = o2n_splash_lift(t, i);
         /* A jumping letter lights up in the accent colour. */

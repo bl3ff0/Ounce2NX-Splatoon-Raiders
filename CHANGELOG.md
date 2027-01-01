@@ -8,11 +8,27 @@ What each release fixes, adds, improves or removes.
 - Every game: a loading thread that holds the runtime's slot lock is raised for
   as long as it holds it, and the graphics thread makes a texture without that
   lock. A precaution, not a proven fix: see the known problem below.
-- Known problem, cause not found: a start of Splatoon Raiders can stop while
+- Every game: a thread of the game could keep a priority it had only borrowed.
+  When the runtime brings back compressed memory of the game's own, it raises the
+  thread that asked and puts its priority back afterwards. It put back the one the
+  thread ran at, also when that came from a mutex another thread waited for, and
+  the thread kept it for good. In Splatoon Raiders a worker then held core 0 while
+  the other cores were half idle: at 1785/1152/2133 MHz (CPU/GPU/RAM) the first
+  mission ran at 30 frames per second and the second at 26 to 29. With the fix three
+  missions in a row held 30, apart from the first 40 seconds or so of each (28 to
+  29.5) and the loading. One island (Cratere Farno) tried.
+- Splatoon Raiders: passes that only count ink and write nothing no longer get a
+  GPU wait each (190 to 27 waits a frame in a mission). Our merge of the speed-ups
+  had brought them back. Worth less than 1% of GPU time.
+- Every game: a thread that has done nothing but yield for over 100 ms sleeps
+  500 us at a time. While a file was read from the SD card, the game's waiting
+  threads kept all four cores busy, also the one the console's own services need.
+- Known problem, probable cause found: a start of Splatoon Raiders can stop while
   the game loads, before the title (graphics calls give up after 20 seconds,
-  and the game freezes or closes). Seen twice in about 24 starts, the second
-  time with the change above; then not once in 76 starts whose logs were
-  checked. Starting the game again gets past it.
+  and the game freezes or closes). Seen twice in about 24 starts. In one long
+  stop that was logged, a file read took 166 seconds while waiting threads kept every
+  core busy; the change above is meant for that. Not seen since, but it was rare, so
+  this is not proven. Starting the game again gets past it.
 - When a graphics call waits for more than 3 and then 10 seconds, the log says
   where the runtime's and the game's threads stand (`watchdog: a graphics call
   has`). If your game stops while it loads, that part of the log helps.

@@ -34,6 +34,8 @@
 #define O2N_SPLASH_STARTS "%s starts in a moment"
 #define O2N_SPLASH_STARTS_ANY "The game starts in a moment"
 #define O2N_SPLASH_LOGO "Ounce2NX"
+/* Who made this port of the game, in the bottom-left corner. */
+#define O2N_SPLASH_CREDIT "Port made by bl3ff0 - github.com/bl3ff0"
 
 typedef struct {
     int x, y, w, h; /* where it lies on the screen, at rest */
@@ -41,7 +43,7 @@ typedef struct {
 } O2nSplashMask;
 
 typedef struct {
-    O2nSplashMask hint, line2, letter[O2N_SPLASH_LETTERS];
+    O2nSplashMask hint, line2, credit, letter[O2N_SPLASH_LETTERS];
     O2nSplashMask mark[2]; /* the + and - marks, inside hint */
     float jump;            /* how far a letter jumps, in pixels */
     bool settings;         /* + and - open the settings */

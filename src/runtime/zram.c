@@ -2338,7 +2338,8 @@ void o2n_zown_log_status(bool final)
                   "meanwhile, %lu no room, %lu kept by the kernel; %lu maps failed, %lu copies "
                   "bad; way back %lu us on average, %lu us at most; the other cores held %lu "
                   "times, %lu us on average, %lu us at most, %lu times not all of them (tries "
-                  "without core 0 to 3: %lu, %lu, %lu, %lu), %lu chunks a page at a time%s",
+                  "without core 0 to 3: %lu, %lu, %lu, %lu; %lu times for a thread at a priority it "
+                  "had only inherited), %lu chunks a page at a time%s",
                   (unsigned long)p->now, (unsigned long)(p->now << O2N_GB_SHIFT >> 20),
                   (unsigned long)(g_own_pages * PAGE >> 20), (unsigned long)p->made,
                   (unsigned long)p->zero, (unsigned long)p->back, (unsigned long)p->touched,
@@ -2353,7 +2354,8 @@ void o2n_zown_log_status(bool final)
                   (unsigned long)(g_o2n_hush_stat.longest / 1000),
                   (unsigned long)g_o2n_hush_stat.missed, (unsigned long)g_o2n_hush_stat.out[0],
                   (unsigned long)g_o2n_hush_stat.out[1], (unsigned long)g_o2n_hush_stat.out[2],
-                  (unsigned long)g_o2n_hush_stat.out[3], (unsigned long)p->apart,
+                  (unsigned long)g_o2n_hush_stat.out[3],
+                  (unsigned long)g_o2n_hush_stat.lent, (unsigned long)p->apart,
                   final ? "; final" : "");
 }
 
